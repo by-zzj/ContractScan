@@ -1,0 +1,89 @@
+package com.contractscan.web.controller;
+
+import com.contractscan.common.dto.ApiResponse;
+import com.contractscan.common.enums.WorkspaceRole;
+import com.contractscan.service.contract.ContractService;
+import com.contractscan.service.contract.dto.ContractDto;
+import com.contractscan.service.contract.dto.ContractUploadResult;
+import com.contractscan.web.security.RequireWorkspaceRole;
+import com.contractscan.web.security.SecurityContextUtil;
+import com.contractscan.web.security.WorkspaceId;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/workspaces/{workspaceId}/contracts")
+public class ContractController {
+
+    private final ContractService contractService;
+
+    public ContractController(ContractService contractService) {
+        this.contractService = contractService;
+    }
+
+    @PostMapping
+    @RequireWorkspaceRole(WorkspaceRole.MEMBER)
+    public ResponseEntity<ApiResponse<ContractUploadResult>> createUpload(
+            @PathVariable @WorkspaceId String workspaceId,
+            @Valid @RequestBody CreateUploadRequest request) {
+        String userId = SecurityContextUtil.getCurrentUserId();
+        ContractUploadResult result = contractService.createUpload(
+                userId, workspaceId, request.fileName(), request.fileType(), request.fileSize());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(result));
+    }
+
+    @GetMapping
+    @RequireWorkspaceRole(WorkspaceRole.VIEWER)
+    public ResponseEntity<ApiResponse<List<ContractDto>>> listContracts(
+            @PathVariable @WorkspaceId String workspaceId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortOrder,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        String userId = SecurityContextUtil.getCurrentUserId();
+        List<ContractDto> contracts = contractService.listContracts(
+                userId, workspaceId, status, search, sortBy, sortOrder, page, pageSize);
+        return ResponseEntity.ok(ApiResponse.ok(contracts));
+    }
+
+    @GetMapping("/{contractId}")
+    @RequireWorkspaceRole(WorkspaceRole.VIEWER)
+    public ResponseEntity<ApiResponse<ContractDto>> getContract(
+            @PathVariable @WorkspaceId String workspaceId,
+            @PathVariable String contractId) {
+        String userId = SecurityContextUtil.getCurrentUserId();
+        ContractDto contract = contractService.getContract(userId, workspaceId, contractId);
+        return ResponseEntity.ok(ApiResponse.ok(contract));
+    }
+
+    @DeleteMapping("/{contractId}")
+    @RequireWorkspaceRole(WorkspaceRole.ADMIN)
+    public ResponseEntity<ApiResponse<Void>> deleteContract(
+            @PathVariable @WorkspaceId String workspaceId,
+            @PathVariable String contractId) {
+        String userId = SecurityContextUtil.getCurrentUserId();
+        contractService.deleteContract(userId, workspaceId, contractId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    public record CreateUploadRequest(
+            @NotBlank String fileName,
+            @NotBlank String fileType,
+            @Positive long fileSize
+    ) {}
+}
