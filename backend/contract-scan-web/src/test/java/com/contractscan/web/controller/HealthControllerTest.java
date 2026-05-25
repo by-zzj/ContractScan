@@ -1,12 +1,15 @@
 package com.contractscan.web.controller;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.contractscan.service.ratelimit.RateLimitService;
 import com.contractscan.web.security.JwtAuthFilter;
 import com.contractscan.service.auth.JwtTokenProvider;
 
@@ -16,11 +19,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(HealthController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 @DisplayName("HealthController")
 class HealthControllerTest {
 
     @MockBean JwtTokenProvider jwtTokenProvider;
     @MockBean JwtAuthFilter jwtAuthFilter;
+    @MockBean RateLimitService rateLimitService;
 
     @Autowired MockMvc mockMvc;
 

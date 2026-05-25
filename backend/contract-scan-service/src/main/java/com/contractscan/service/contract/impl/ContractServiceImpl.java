@@ -8,12 +8,16 @@ import com.contractscan.common.enums.WorkspaceRole;
 import com.contractscan.common.exception.BusinessExceptions;
 import com.contractscan.common.util.HashUtil;
 import com.contractscan.domain.entity.Contract;
+import com.contractscan.domain.entity.Subscription;
 import com.contractscan.domain.mapper.ContractMapper;
+import com.contractscan.domain.mapper.SubscriptionMapper;
 import com.contractscan.domain.repository.ContractRepository;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.contract.ContractService;
 import com.contractscan.service.contract.dto.ContractDto;
 import com.contractscan.service.contract.dto.ContractUploadResult;
 import com.contractscan.service.file.FileStorageService;
+import com.contractscan.service.usage.UsageRecordService;
 import com.contractscan.service.workspace.WorkspaceAuthService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,22 +33,48 @@ public class ContractServiceImpl implements ContractService {
     private final ContractRepository contractRepository;
     private final FileStorageService fileStorageService;
     private final WorkspaceAuthService workspaceAuthService;
+    private final AuditService auditService;
+    private final UsageRecordService usageRecordService;
+    private final SubscriptionMapper subscriptionMapper;
 
     public ContractServiceImpl(ContractMapper contractMapper,
                                ContractRepository contractRepository,
                                FileStorageService fileStorageService,
-                               WorkspaceAuthService workspaceAuthService) {
+                               WorkspaceAuthService workspaceAuthService,
+                               AuditService auditService,
+                               UsageRecordService usageRecordService,
+                               SubscriptionMapper subscriptionMapper) {
         this.contractMapper = contractMapper;
         this.contractRepository = contractRepository;
         this.fileStorageService = fileStorageService;
         this.workspaceAuthService = workspaceAuthService;
+        this.auditService = auditService;
+        this.usageRecordService = usageRecordService;
+        this.subscriptionMapper = subscriptionMapper;
     }
+
+    private static final long MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
 
     @Override
     @Transactional
     public ContractUploadResult createUpload(String userId, String workspaceId,
                                              String fileName, String fileType, long fileSize) {
         workspaceAuthService.requireWorkspaceMembership(userId, workspaceId, WorkspaceRole.MEMBER);
+
+        if (fileSize <= 0 || fileSize > MAX_FILE_SIZE) {
+            throw BusinessExceptions.fileTooLarge(20);
+        }
+
+        String normalizedType = fileType != null ? fileType.toLowerCase() : "";
+        if (!normalizedType.equals("pdf") && !normalizedType.equals("docx")
+                && !normalizedType.equals("application/pdf")
+                && !normalizedType.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) {
+            throw BusinessExceptions.invalidFileType();
+        }
+
+        Subscription subscription = subscriptionMapper.selectById(workspaceId);
+        String tier = subscription != null ? subscription.getTier() : "FREE";
+        usageRecordService.checkQuota(workspaceId, tier);
 
         Contract contract = new Contract();
         contract.setWorkspaceId(workspaceId);
@@ -59,8 +89,12 @@ public class ContractServiceImpl implements ContractService {
         contract.setLowRiskCount(0);
         contractMapper.insert(contract);
 
-        String uploadUrl = fileStorageService.generateUploadUrl(workspaceId, fileName);
-        String objectKey = workspaceId + "/" + contract.getId() + "_" + fileName;
+        String safeFileName = fileName.replaceAll("[/\\\\]|\\.\\.", "_");
+        String uploadUrl = fileStorageService.generateUploadUrl(workspaceId, safeFileName);
+        String objectKey = workspaceId + "/" + contract.getId() + "_" + safeFileName;
+
+        usageRecordService.recordUsage(workspaceId, userId, contract.getId(), tier, 0, 0);
+        auditService.log(workspaceId, userId, "contract.created", "contract", fileName);
 
         return new ContractUploadResult(contract.getId(), uploadUrl, objectKey);
     }
@@ -116,6 +150,8 @@ public class ContractServiceImpl implements ContractService {
             fileStorageService.deleteFile(contract.getFilePath());
         }
         contractMapper.deleteById(contractId);
+
+        auditService.log(workspaceId, userId, "contract.deleted", "contract", contract.getFileName());
     }
 
     private ContractDto toDto(Contract c, String downloadUrl) {

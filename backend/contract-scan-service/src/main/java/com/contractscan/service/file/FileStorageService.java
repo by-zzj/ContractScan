@@ -90,7 +90,13 @@ public class FileStorageService {
     }
 
     private String buildObjectKey(String workspaceId, String fileName) {
+        String safeName = sanitizeFileName(fileName);
         String uuid = UUID.randomUUID().toString();
-        return workspaceId + "/" + uuid + "_" + fileName;
+        return workspaceId + "/" + uuid + "_" + safeName;
+    }
+
+    private String sanitizeFileName(String fileName) {
+        if (fileName == null) return "untitled";
+        return fileName.replaceAll("[/\\\\]|\\.\\.", "_");
     }
 }

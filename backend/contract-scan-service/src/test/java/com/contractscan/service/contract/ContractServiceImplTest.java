@@ -4,12 +4,16 @@ import com.contractscan.common.enums.ContractStatus;
 import com.contractscan.common.enums.WorkspaceRole;
 import com.contractscan.common.exception.BusinessExceptions;
 import com.contractscan.domain.entity.Contract;
+import com.contractscan.domain.entity.Subscription;
 import com.contractscan.domain.mapper.ContractMapper;
+import com.contractscan.domain.mapper.SubscriptionMapper;
 import com.contractscan.domain.repository.ContractRepository;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.contract.dto.ContractDto;
 import com.contractscan.service.contract.dto.ContractUploadResult;
 import com.contractscan.service.contract.impl.ContractServiceImpl;
 import com.contractscan.service.file.FileStorageService;
+import com.contractscan.service.usage.UsageRecordService;
 import com.contractscan.service.workspace.WorkspaceAuthService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -39,6 +43,9 @@ class ContractServiceImplTest {
     @Mock ContractRepository contractRepository;
     @Mock FileStorageService fileStorageService;
     @Mock WorkspaceAuthService workspaceAuthService;
+    @Mock AuditService auditService;
+    @Mock UsageRecordService usageRecordService;
+    @Mock SubscriptionMapper subscriptionMapper;
 
     @InjectMocks
     ContractServiceImpl contractService;
@@ -54,6 +61,9 @@ class ContractServiceImplTest {
         @Test
         @DisplayName("creates contract record and returns presigned upload URL")
         void shouldCreateContractAndReturnUploadUrl() {
+            Subscription subscription = new Subscription();
+            subscription.setTier("FREE");
+            when(subscriptionMapper.selectById(WS_ID)).thenReturn(subscription);
             when(fileStorageService.generateUploadUrl(eq(WS_ID), any())).thenReturn("http://minio:9000/upload-url");
             when(contractMapper.insert(any(Contract.class))).thenAnswer(inv -> {
                 Contract c = inv.getArgument(0);

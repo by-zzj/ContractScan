@@ -14,6 +14,7 @@ import com.contractscan.service.analysis.ai.AiResponseParser;
 import com.contractscan.service.analysis.ai.AiResponseParser.ParsedClause;
 import com.contractscan.service.analysis.ai.ClauseChunker;
 import com.contractscan.service.analysis.ai.DocumentParser;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.file.FileStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +40,7 @@ public class AnalysisPipeline {
     private final AiProviderRouter router;
     private final AiResponseParser responseParser;
     private final FileStorageService fileStorageService;
+    private final AuditService auditService;
 
     public AnalysisPipeline(ContractMapper contractMapper,
                             ContractClauseMapper clauseMapper,
@@ -47,7 +49,8 @@ public class AnalysisPipeline {
                             ClauseChunker clauseChunker,
                             AiProviderRouter router,
                             AiResponseParser responseParser,
-                            FileStorageService fileStorageService) {
+                            FileStorageService fileStorageService,
+                            AuditService auditService) {
         this.contractMapper = contractMapper;
         this.clauseMapper = clauseMapper;
         this.cacheMapper = cacheMapper;
@@ -56,6 +59,7 @@ public class AnalysisPipeline {
         this.router = router;
         this.responseParser = responseParser;
         this.fileStorageService = fileStorageService;
+        this.auditService = auditService;
     }
 
     @Async("analysisExecutor")
@@ -109,10 +113,16 @@ public class AnalysisPipeline {
             log.info("Analysis complete: contract={} clauses={} high={} medium={} low={} score={}",
                     contractId, totalClauses, highRisk, mediumRisk, lowRisk, overallScore);
 
+            auditService.log(contract.getWorkspaceId(), contract.getUploadedBy(),
+                    "contract.analyzed", "contract", contract.getFileName());
+
         } catch (Exception e) {
             log.error("Analysis failed for contract={}", contractId, e);
             contract.setStatus(ContractStatus.FAILED.name());
             contractMapper.updateById(contract);
+
+            auditService.log(contract.getWorkspaceId(), contract.getUploadedBy(),
+                    "contract.analysis.failed", "contract", contract.getFileName());
         }
     }
 

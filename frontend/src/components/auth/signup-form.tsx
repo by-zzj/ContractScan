@@ -5,17 +5,17 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signupSchema, type SignupInput } from "@/lib/validations/auth";
-import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff } from "lucide-react";
 
 export function SignupForm() {
   const router = useRouter();
+  const { register: registerUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
   const {
     register,
@@ -27,41 +27,16 @@ export function SignupForm() {
 
   async function onSubmit(data: SignupInput) {
     setServerError(null);
-    const supabase = createClient();
 
-    const { error } = await supabase.auth.signUp({
-      email: data.email,
-      password: data.password,
-      options: {
-        data: { full_name: data.fullName },
-      },
-    });
-
-    if (error) {
-      setServerError(error.message);
-      return;
+    try {
+      await registerUser(data.email, data.password, data.fullName);
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "注册失败，请稍后重试";
+      setServerError(message);
     }
-
-    setSuccess(true);
-  }
-
-  if (success) {
-    return (
-      <div className="text-center space-y-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 mx-auto">
-          <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-xl font-semibold text-gray-900">注册成功</h2>
-        <p className="text-sm text-gray-500">
-          我们已向您的邮箱发送了验证链接，请查收邮件并点击链接完成验证。
-        </p>
-        <Button variant="outline" className="w-full" onClick={() => router.push("/login")}>
-          返回登录
-        </Button>
-      </div>
-    );
   }
 
   return (

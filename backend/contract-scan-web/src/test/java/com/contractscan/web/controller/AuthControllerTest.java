@@ -2,9 +2,11 @@ package com.contractscan.web.controller;
 
 import com.contractscan.service.auth.AuthService;
 import com.contractscan.service.auth.JwtTokenProvider;
+import com.contractscan.service.ratelimit.RateLimitService;
 import com.contractscan.service.auth.dto.LoginResult;
 import com.contractscan.service.auth.dto.TokenPair;
 import com.contractscan.service.auth.dto.UserDto;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,9 +15,15 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Collections;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -27,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 @DisplayName("AuthController")
 class AuthControllerTest {
 
@@ -34,6 +43,16 @@ class AuthControllerTest {
 
     @MockBean AuthService authService;
     @MockBean JwtTokenProvider jwtTokenProvider;
+    @MockBean RateLimitService rateLimitService;
+
+    private static final String USER_ID = "test-user-id";
+
+    @BeforeEach
+    void setUp() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(USER_ID, null, Collections.emptyList()));
+        when(rateLimitService.tryConsume(anyString(), anyInt(), anyInt())).thenReturn(true);
+    }
 
     @Nested
     @DisplayName("POST /api/auth/register")

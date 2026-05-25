@@ -11,6 +11,7 @@ import { RiskTrendChart } from "@/components/dashboard/risk-trend-chart";
 import { RiskDistributionChart } from "@/components/dashboard/risk-distribution-chart";
 import { CategoryBreakdownChart } from "@/components/dashboard/category-breakdown-chart";
 import { OnboardingChecklist } from "@/components/onboarding/onboarding-checklist";
+import { ErrorState } from "@/components/shared/error-state";
 import { cn } from "@/lib/utils";
 
 interface RecentContract {
@@ -59,7 +60,7 @@ function formatSize(bytes: number) {
 }
 
 export default function DashboardPage() {
-  const { data, isLoading } = useQuery<{ data: DashboardStats }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ data: DashboardStats }>({
     queryKey: ["dashboard-stats"],
     queryFn: async () => {
       const res = await fetch("/api/dashboard");
@@ -69,7 +70,7 @@ export default function DashboardPage() {
     staleTime: 60_000,
   });
 
-  const { data: analyticsData, isLoading: analyticsLoading } = useQuery<{ data: AnalyticsData }>({
+  const { data: analyticsData, isLoading: analyticsLoading, isError: analyticsError, refetch: refetchAnalytics } = useQuery<{ data: AnalyticsData }>({
     queryKey: ["dashboard-analytics"],
     queryFn: async () => {
       const res = await fetch("/api/dashboard/analytics");
@@ -92,7 +93,20 @@ export default function DashboardPage() {
       <h2 className="text-2xl font-bold text-gray-900">工作台</h2>
       <p className="mt-1 text-gray-500">欢迎回来，这里是您的合同概览。</p>
 
+      {/* Error state — stats query is critical for page rendering */}
+      {isError && (
+        <div className="mt-6">
+          <ErrorState
+            title="加载失败"
+            message="无法加载工作台数据，请检查网络连接后重试"
+            onRetry={() => refetch()}
+            retryLabel="重试"
+          />
+        </div>
+      )}
+
       {/* Stat Cards */}
+      {!isError && (
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map(({ key, label, icon: Icon, color, bg }) => (
           <div
@@ -117,6 +131,7 @@ export default function DashboardPage() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Analytics Charts */}
       {analyticsLoading ? (

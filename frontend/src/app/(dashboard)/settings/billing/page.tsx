@@ -6,7 +6,7 @@ import { Shield, Check, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/error-state";
-import { PRICING_PLANS } from "@/lib/stripe";
+import { PRICING_PLANS } from "@/lib/stripe/plans";
 import type { Subscription } from "@/types/domain";
 
 function BillingContent() {

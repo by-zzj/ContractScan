@@ -9,6 +9,7 @@ import com.contractscan.domain.mapper.ProfileMapper;
 import com.contractscan.domain.mapper.SubscriptionMapper;
 import com.contractscan.domain.mapper.WorkspaceMapper;
 import com.contractscan.domain.mapper.WorkspaceMemberMapper;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.auth.dto.LoginResult;
 import com.contractscan.service.auth.dto.TokenPair;
 import com.contractscan.service.auth.dto.UserDto;
@@ -44,6 +45,7 @@ class AuthServiceImplTest {
     @Mock SubscriptionMapper subscriptionMapper;
     @Mock JwtTokenProvider jwtTokenProvider;
     @Mock PasswordEncoder passwordEncoder;
+    @Mock AuditService auditService;
 
     @InjectMocks
     AuthServiceImpl authService;

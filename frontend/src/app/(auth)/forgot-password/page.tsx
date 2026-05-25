@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/client";
+import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Mail, CheckCircle } from "lucide-react";
@@ -20,20 +20,23 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
   async function onSubmit(data: FormData) {
     setServerError(null);
-    const supabase = createClient();
 
-    const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+    const res = await api.post("/api/auth/forgot-password", {
+      email: data.email,
     });
 
-    if (error) {
-      setServerError(error.message);
+    if (!res.success) {
+      setServerError(res.error?.message ?? "发送失败，请稍后再试");
       return;
     }
 
@@ -87,7 +90,10 @@ export default function ForgotPasswordPage() {
         )}
 
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="email"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             邮箱
           </label>
           <Input
@@ -106,7 +112,10 @@ export default function ForgotPasswordPage() {
       </form>
 
       <p className="mt-6 text-center text-sm text-gray-500">
-        <Link href="/login" className="font-medium text-primary hover:text-primary-hover">
+        <Link
+          href="/login"
+          className="font-medium text-primary hover:text-primary-hover"
+        >
           <ArrowLeft className="inline h-3.5 w-3.5" /> 返回登录
         </Link>
       </p>

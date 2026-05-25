@@ -2,9 +2,13 @@ package com.contractscan.web.controller;
 
 import com.contractscan.common.dto.ApiResponse;
 import com.contractscan.common.enums.WorkspaceRole;
+import com.contractscan.common.exception.BusinessExceptions;
+import com.contractscan.domain.entity.Contract;
+import com.contractscan.domain.mapper.ContractMapper;
 import com.contractscan.service.contract.ContractService;
 import com.contractscan.service.contract.dto.ContractDto;
 import com.contractscan.service.contract.dto.ContractUploadResult;
+import com.contractscan.service.file.FileStorageService;
 import com.contractscan.web.security.RequireWorkspaceRole;
 import com.contractscan.web.security.SecurityContextUtil;
 import com.contractscan.web.security.WorkspaceId;
@@ -23,15 +27,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/workspaces/{workspaceId}/contracts")
 public class ContractController {
 
     private final ContractService contractService;
+    private final ContractMapper contractMapper;
+    private final FileStorageService fileStorageService;
 
-    public ContractController(ContractService contractService) {
+    public ContractController(ContractService contractService,
+                              ContractMapper contractMapper,
+                              FileStorageService fileStorageService) {
         this.contractService = contractService;
+        this.contractMapper = contractMapper;
+        this.fileStorageService = fileStorageService;
     }
 
     @PostMapping
@@ -79,6 +90,22 @@ public class ContractController {
         String userId = SecurityContextUtil.getCurrentUserId();
         contractService.deleteContract(userId, workspaceId, contractId);
         return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @GetMapping("/{contractId}/download")
+    @RequireWorkspaceRole(WorkspaceRole.VIEWER)
+    public ResponseEntity<ApiResponse<Map<String, String>>> downloadContract(
+            @PathVariable @WorkspaceId String workspaceId,
+            @PathVariable String contractId) {
+        Contract contract = contractMapper.selectById(contractId);
+        if (contract == null || !contract.getWorkspaceId().equals(workspaceId)) {
+            throw BusinessExceptions.notFound("合同");
+        }
+        if (contract.getFilePath() == null) {
+            throw BusinessExceptions.notFound("合同文件路径");
+        }
+        String downloadUrl = fileStorageService.generateDownloadUrl(workspaceId, contract.getFilePath());
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("downloadUrl", downloadUrl)));
     }
 
     public record CreateUploadRequest(

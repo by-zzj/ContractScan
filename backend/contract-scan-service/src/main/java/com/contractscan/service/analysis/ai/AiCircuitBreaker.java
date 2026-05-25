@@ -1,5 +1,6 @@
 package com.contractscan.service.analysis.ai;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -13,9 +14,11 @@ public class AiCircuitBreaker {
     private final long resetMs;
     private final Map<String, CircuitState> states = new ConcurrentHashMap<>();
 
-    public AiCircuitBreaker() {
-        this.threshold = 5;
-        this.resetMs = 60_000;
+    public AiCircuitBreaker(
+            @Value("${ai.circuit-breaker.threshold:5}") int threshold,
+            @Value("${ai.circuit-breaker.reset-ms:60000}") long resetMs) {
+        this.threshold = threshold;
+        this.resetMs = resetMs;
     }
 
     public boolean allowRequest(String provider) {

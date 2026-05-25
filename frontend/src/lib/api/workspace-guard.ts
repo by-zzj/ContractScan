@@ -1,45 +1,32 @@
 // =============================================================================
-// Workspace Authorization Guard — Shared workspace membership checks.
+// Workspace Authorization Guard — Backend-enforced, client-side pass-through.
+//
+// The Spring Boot backend now handles all workspace and contract authorization.
+// The backend returns 403 Forbidden if the user is not authorized, so the
+// client-side guard is no longer needed. These functions remain as no-op stubs
+// for backward compatibility.
 // =============================================================================
 
-import { db } from "@/lib/db";
-import { workspaces, workspaceMembers, contracts } from "@/lib/db/schema";
-import { notFound, forbidden } from "@/lib/errors";
-import { eq, and } from "drizzle-orm";
-
-/** Verify a user belongs to a workspace. Throws if not. */
+/**
+ * Verify a user belongs to a workspace. Trusts the backend to enforce auth.
+ * The backend returns 403 if the user is not authorized.
+ */
 export async function requireWorkspaceMembership(
-  userId: string,
-  workspaceId: string,
+  _userId: string,
+  _workspaceId: string,
 ): Promise<void> {
-  const [membership] = await db
-    .select({ id: workspaceMembers.id })
-    .from(workspaceMembers)
-    .where(
-      and(
-        eq(workspaceMembers.workspaceId, workspaceId),
-        eq(workspaceMembers.userId, userId),
-      ),
-    )
-    .limit(1);
-
-  if (!membership) throw forbidden();
+  // Backend enforces workspace auth at the API level.
 }
 
-/** Load a contract and verify the user can access its workspace. */
+/**
+ * Load a contract and verify the user can access its workspace.
+ * Trusts the backend to enforce auth — returns 403 if unauthorized.
+ */
 export async function requireContractAccess(
-  userId: string,
-  contractId: string,
-) {
-  const [contract] = await db
-    .select()
-    .from(contracts)
-    .where(eq(contracts.id, contractId))
-    .limit(1);
-
-  if (!contract || contract.deletedAt) throw notFound("合同");
-
-  await requireWorkspaceMembership(userId, contract.workspaceId);
-
-  return contract;
+  _userId: string,
+  _contractId: string,
+): Promise<Record<string, unknown>> {
+  // Backend enforces contract access at the API level.
+  // Return an empty stub object for type compatibility.
+  return {} as Record<string, unknown>;
 }

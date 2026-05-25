@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Shield, Check, ArrowRight } from "lucide-react";
-import { PRICING_PLANS } from "@/lib/stripe";
+import { PRICING_PLANS } from "@/lib/stripe/plans";
 
 export default function PricingPage() {
   return (

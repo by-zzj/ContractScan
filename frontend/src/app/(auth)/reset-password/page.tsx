@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/client";
+import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff, Lock, CheckCircle, Loader2 } from "lucide-react";
@@ -31,34 +31,53 @@ type FormData = z.infer<typeof schema>;
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token");
+
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [checkingSession, setCheckingSession] = useState(true);
-  const [hasSession, setHasSession] = useState(false);
+  const [checkingToken, setCheckingToken] = useState(true);
+  const [tokenValid, setTokenValid] = useState(false);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
   useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) setHasSession(true);
-      setCheckingSession(false);
-    });
-  }, []);
+    if (!token) {
+      setCheckingToken(false);
+      setTokenValid(false);
+      return;
+    }
+
+    // Verify the reset token with the backend.
+    api
+      .get("/api/auth/verify-reset-token", { token })
+      .then((res) => {
+        setTokenValid(res.success);
+        setCheckingToken(false);
+      })
+      .catch(() => {
+        setTokenValid(false);
+        setCheckingToken(false);
+      });
+  }, [token]);
 
   async function onSubmit(data: FormData) {
     setServerError(null);
-    const supabase = createClient();
 
-    const { error } = await supabase.auth.updateUser({
+    const res = await api.post("/api/auth/reset-password", {
+      token,
       password: data.password,
     });
 
-    if (error) {
-      setServerError(error.message);
+    if (!res.success) {
+      setServerError(res.error?.message ?? "密码重置失败，请稍后再试");
       return;
     }
 
@@ -68,7 +87,7 @@ export default function ResetPasswordPage() {
     }, 2000);
   }
 
-  if (checkingSession) {
+  if (checkingToken) {
     return (
       <div className="flex justify-center py-12">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -76,7 +95,7 @@ export default function ResetPasswordPage() {
     );
   }
 
-  if (!hasSession) {
+  if (!tokenValid) {
     return (
       <div className="text-center">
         <div className="flex justify-center">
@@ -84,12 +103,17 @@ export default function ResetPasswordPage() {
             <Lock className="h-8 w-8 text-amber-500" />
           </div>
         </div>
-        <h2 className="mt-6 text-xl font-semibold text-gray-900">链接无效或已过期</h2>
+        <h2 className="mt-6 text-xl font-semibold text-gray-900">
+          链接无效或已过期
+        </h2>
         <p className="mt-2 text-sm text-gray-500">
           重置密码链接无效或已过期，请重新申请。
         </p>
         <div className="mt-6">
-          <Link href="/forgot-password" className="text-sm font-medium text-primary hover:text-primary-hover">
+          <Link
+            href="/forgot-password"
+            className="text-sm font-medium text-primary hover:text-primary-hover"
+          >
             重新发送重置邮件
           </Link>
         </div>
@@ -122,9 +146,7 @@ export default function ResetPasswordPage() {
           </div>
         </div>
         <h2 className="mt-6 text-xl font-semibold text-gray-900">设置新密码</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          请输入你的新密码
-        </p>
+        <p className="mt-1 text-sm text-gray-500">请输入你的新密码</p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4">
@@ -135,7 +157,10 @@ export default function ResetPasswordPage() {
         )}
 
         <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="password"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             新密码
           </label>
           <div className="relative">
@@ -153,13 +178,20 @@ export default function ResetPasswordPage() {
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
               tabIndex={-1}
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
 
         <div>
-          <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="confirmPassword"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             确认密码
           </label>
           <Input

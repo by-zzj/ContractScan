@@ -1,55 +1,40 @@
-'use client';
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 
-export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+interface AuthGuardProps {
+  children: React.ReactNode;
+}
+
+export function AuthGuard({ children }: AuthGuardProps) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [isChecking, setIsChecking] = useState(true);
   const router = useRouter();
 
-  const hasSupabaseConfig =
-    typeof window !== "undefined" &&
-    !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
   useEffect(() => {
-    if (!hasSupabaseConfig) {
-      if (process.env.NODE_ENV === "development") {
-        setIsAuthenticated(true);
+    // Once the auth context finishes loading, decide what to do
+    if (!isLoading) {
+      if (!isAuthenticated) {
+        router.push("/login");
       }
-      return;
+      setIsChecking(false);
     }
+  }, [isLoading, isAuthenticated, router]);
 
-    const supabase = createClient();
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        router.push("/login");
-      } else {
-        setIsAuthenticated(true);
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) {
-        router.push("/login");
-      } else {
-        setIsAuthenticated(true);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [router, hasSupabaseConfig]);
-
-  if (isAuthenticated === null) {
+  // Show spinner while the auth context is loading OR we are still deciding
+  if (isLoading || isChecking) {
     return (
       <div className="flex h-screen items-center justify-center bg-gray-50">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     );
+  }
+
+  // Not authenticated — render nothing while redirecting
+  if (!isAuthenticated) {
+    return null;
   }
 
   return <>{children}</>;

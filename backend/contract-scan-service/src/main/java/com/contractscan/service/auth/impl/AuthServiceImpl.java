@@ -13,6 +13,7 @@ import com.contractscan.domain.mapper.ProfileMapper;
 import com.contractscan.domain.mapper.SubscriptionMapper;
 import com.contractscan.domain.mapper.WorkspaceMapper;
 import com.contractscan.domain.mapper.WorkspaceMemberMapper;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.auth.AuthService;
 import com.contractscan.service.auth.JwtTokenProvider;
 import com.contractscan.service.auth.dto.LoginResult;
@@ -33,19 +34,22 @@ public class AuthServiceImpl implements AuthService {
     private final SubscriptionMapper subscriptionMapper;
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
 
     public AuthServiceImpl(ProfileMapper profileMapper,
                            WorkspaceMapper workspaceMapper,
                            WorkspaceMemberMapper workspaceMemberMapper,
                            SubscriptionMapper subscriptionMapper,
                            JwtTokenProvider jwtTokenProvider,
-                           PasswordEncoder passwordEncoder) {
+                           PasswordEncoder passwordEncoder,
+                           AuditService auditService) {
         this.profileMapper = profileMapper;
         this.workspaceMapper = workspaceMapper;
         this.workspaceMemberMapper = workspaceMemberMapper;
         this.subscriptionMapper = subscriptionMapper;
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
     }
 
     @Override
@@ -87,6 +91,9 @@ public class AuthServiceImpl implements AuthService {
         subscription.setCurrentPeriodEnd(LocalDateTime.now().plusMonths(1));
         subscriptionMapper.insert(subscription);
 
+        auditService.log(workspace.getId(), profile.getId(), "user.registered",
+                "user", profile.getEmail());
+
         return profile;
     }
 
@@ -105,6 +112,8 @@ public class AuthServiceImpl implements AuthService {
         profile.setRefreshTokenExpiresAt(
                 LocalDateTime.now().plusSeconds(jwtTokenProvider.getRefreshTokenExpirationMs() / 1000));
         profileMapper.updateById(profile);
+
+        auditService.log(null, profile.getId(), "user.login", "user", profile.getEmail());
 
         return new LoginResult(
                 accessToken,
@@ -143,6 +152,8 @@ public class AuthServiceImpl implements AuthService {
             profile.setRefreshTokenExpiresAt(null);
             profileMapper.updateById(profile);
         }
+
+        auditService.log(null, userId, "user.logout", "user", "");
     }
 
     @Override

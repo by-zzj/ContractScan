@@ -14,6 +14,7 @@ import com.contractscan.domain.mapper.ProfileMapper;
 import com.contractscan.domain.mapper.WorkspaceInvitationMapper;
 import com.contractscan.domain.mapper.WorkspaceMapper;
 import com.contractscan.domain.mapper.WorkspaceMemberMapper;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.workspace.WorkspaceAuthService;
 import com.contractscan.service.workspace.WorkspaceService;
 import com.contractscan.service.workspace.dto.CreateWorkspaceRequest;
@@ -36,19 +37,22 @@ public class WorkspaceServiceImpl implements WorkspaceService {
     private final ProfileMapper profileMapper;
     private final ContractMapper contractMapper;
     private final WorkspaceAuthService workspaceAuthService;
+    private final AuditService auditService;
 
     public WorkspaceServiceImpl(WorkspaceMapper workspaceMapper,
                                 WorkspaceMemberMapper workspaceMemberMapper,
                                 WorkspaceInvitationMapper invitationMapper,
                                 ProfileMapper profileMapper,
                                 ContractMapper contractMapper,
-                                WorkspaceAuthService workspaceAuthService) {
+                                WorkspaceAuthService workspaceAuthService,
+                                AuditService auditService) {
         this.workspaceMapper = workspaceMapper;
         this.workspaceMemberMapper = workspaceMemberMapper;
         this.invitationMapper = invitationMapper;
         this.profileMapper = profileMapper;
         this.contractMapper = contractMapper;
         this.workspaceAuthService = workspaceAuthService;
+        this.auditService = auditService;
     }
 
     @Override
@@ -65,6 +69,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         member.setRole(WorkspaceRole.OWNER.name());
         member.setJoinedAt(LocalDateTime.now());
         workspaceMemberMapper.insert(member);
+
+        auditService.log(workspace.getId(), userId, "workspace.created", "workspace", workspace.getName());
 
         return toDto(workspace, WorkspaceRole.OWNER.name(), 1, 0);
     }
@@ -178,6 +184,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
                 new LambdaQueryWrapper<WorkspaceMember>()
                         .eq(WorkspaceMember::getWorkspaceId, workspaceId)
                         .eq(WorkspaceMember::getUserId, targetUserId));
+
+        auditService.log(workspaceId, userId, "workspace.member.removed", "workspace", targetUserId);
     }
 
     @Override
@@ -198,6 +206,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
         invitation.setStatus(InvitationStatus.PENDING.name());
         invitation.setExpiresAt(LocalDateTime.now().plusDays(7));
         invitationMapper.insert(invitation);
+
+        auditService.log(workspaceId, userId, "workspace.member.invited", "workspace", request.email());
     }
 
     @Override

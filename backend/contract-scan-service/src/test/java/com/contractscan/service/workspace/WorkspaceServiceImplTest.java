@@ -11,6 +11,7 @@ import com.contractscan.domain.mapper.ProfileMapper;
 import com.contractscan.domain.mapper.WorkspaceInvitationMapper;
 import com.contractscan.domain.mapper.WorkspaceMapper;
 import com.contractscan.domain.mapper.WorkspaceMemberMapper;
+import com.contractscan.service.audit.AuditService;
 import com.contractscan.service.workspace.dto.CreateWorkspaceRequest;
 import com.contractscan.service.workspace.dto.MemberDto;
 import com.contractscan.service.workspace.dto.WorkspaceDto;
@@ -45,6 +46,7 @@ class WorkspaceServiceImplTest {
     @Mock ProfileMapper profileMapper;
     @Mock ContractMapper contractMapper;
     @Mock WorkspaceAuthService workspaceAuthService;
+    @Mock AuditService auditService;
 
     @InjectMocks
     WorkspaceServiceImpl workspaceService;

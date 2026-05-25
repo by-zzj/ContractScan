@@ -1,7 +1,12 @@
 package com.contractscan.web.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.contractscan.common.dto.ApiResponse;
 import com.contractscan.common.enums.WorkspaceRole;
+import com.contractscan.common.exception.BusinessExceptions;
+import com.contractscan.domain.entity.Subscription;
+import com.contractscan.domain.mapper.SubscriptionMapper;
+import com.contractscan.domain.vo.SubscriptionInfo;
 import com.contractscan.service.workspace.WorkspaceService;
 import com.contractscan.service.workspace.dto.CreateWorkspaceRequest;
 import com.contractscan.service.workspace.dto.InviteMemberRequest;
@@ -29,9 +34,12 @@ import java.util.List;
 public class WorkspaceController {
 
     private final WorkspaceService workspaceService;
+    private final SubscriptionMapper subscriptionMapper;
 
-    public WorkspaceController(WorkspaceService workspaceService) {
+    public WorkspaceController(WorkspaceService workspaceService,
+                               SubscriptionMapper subscriptionMapper) {
         this.workspaceService = workspaceService;
+        this.subscriptionMapper = subscriptionMapper;
     }
 
     @GetMapping
@@ -81,7 +89,7 @@ public class WorkspaceController {
     public ResponseEntity<ApiResponse<Void>> updateMemberRole(
             @PathVariable @WorkspaceId String workspaceId,
             @PathVariable String targetUserId,
-            @RequestBody UpdateMemberRoleRequest request) {
+            @Valid @RequestBody UpdateMemberRoleRequest request) {
         String userId = SecurityContextUtil.getCurrentUserId();
         workspaceService.updateMemberRole(userId, workspaceId, targetUserId, request.role());
         return ResponseEntity.ok(ApiResponse.ok(null));
@@ -107,5 +115,24 @@ public class WorkspaceController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(null));
     }
 
-    public record UpdateMemberRoleRequest(String role) {}
+    @GetMapping("/{workspaceId}/subscription")
+    @RequireWorkspaceRole(WorkspaceRole.VIEWER)
+    public ResponseEntity<ApiResponse<SubscriptionInfo>> getSubscription(
+            @PathVariable @WorkspaceId String workspaceId) {
+        Subscription subscription = subscriptionMapper.selectOne(
+                new LambdaQueryWrapper<Subscription>()
+                        .eq(Subscription::getWorkspaceId, workspaceId));
+        if (subscription == null) {
+            throw BusinessExceptions.notFound("订阅");
+        }
+        SubscriptionInfo info = new SubscriptionInfo(
+                subscription.getTier(),
+                subscription.getStatus(),
+                subscription.getCurrentPeriodStart(),
+                subscription.getCurrentPeriodEnd(),
+                subscription.getCanceledAt());
+        return ResponseEntity.ok(ApiResponse.ok(info));
+    }
+
+    public record UpdateMemberRoleRequest(@jakarta.validation.constraints.NotBlank String role) {}
 }

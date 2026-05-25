@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.validation.BindException;
@@ -64,12 +65,21 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMessageNotReadable(
+            HttpMessageNotReadableException ex, HttpServletRequest request) {
+        log.warn("unreadable_request method={} uri={}",
+                request.getMethod(), request.getRequestURI());
+        ApiResponse<Void> response = ApiResponse.error(400, "BAD_REQUEST", "请求体格式无效");
+        return ResponseEntity.badRequest().body(response);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(
             IllegalArgumentException ex, HttpServletRequest request) {
         log.warn("illegal_argument method={} uri={} msg={}",
                 request.getMethod(), request.getRequestURI(), ex.getMessage());
-        ApiResponse<Void> response = ApiResponse.error(400, "BAD_REQUEST", ex.getMessage());
+        ApiResponse<Void> response = ApiResponse.error(400, "BAD_REQUEST", "请求参数无效");
         return ResponseEntity.badRequest().body(response);
     }
 

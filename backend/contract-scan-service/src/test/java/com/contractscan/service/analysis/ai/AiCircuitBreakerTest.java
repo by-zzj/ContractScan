@@ -15,7 +15,7 @@ class AiCircuitBreakerTest {
 
     @BeforeEach
     void setUp() {
-        circuitBreaker = new AiCircuitBreaker();
+        circuitBreaker = new AiCircuitBreaker(5, 60_000);
     }
 
     @Nested
