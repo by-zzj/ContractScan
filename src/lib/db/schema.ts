@@ -351,10 +351,6 @@ export const usageRecords = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index("idx_usage_workspace_month").on(
-      table.workspaceId,
-      sql`date_trunc('month', ${table.createdAt})`
-    ),
     index("idx_usage_workspace_time").on(
       table.workspaceId,
       table.createdAt.desc()

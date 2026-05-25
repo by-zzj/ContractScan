@@ -249,7 +249,7 @@ CREATE INDEX IF NOT EXISTS "idx_stripe_events_event_id" ON "stripe_events" USING
 CREATE INDEX IF NOT EXISTS "idx_sub_events_workspace" ON "subscription_events" USING btree ("workspace_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_subscriptions_stripe_customer" ON "subscriptions" USING btree ("stripe_customer_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_subscriptions_stripe_sub" ON "subscriptions" USING btree ("stripe_subscription_id");--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "idx_usage_workspace_month" ON "usage_records" USING btree ("workspace_id",date_trunc('month', "created_at"));--> statement-breakpoint
+-- idx_usage_workspace_month removed: date_trunc is STABLE not IMMUTABLE
 CREATE INDEX IF NOT EXISTS "idx_usage_workspace_time" ON "usage_records" USING btree ("workspace_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_invitations_workspace" ON "workspace_invitations" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_invitations_token" ON "workspace_invitations" USING btree ("token");--> statement-breakpoint

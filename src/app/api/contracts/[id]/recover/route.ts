@@ -4,6 +4,7 @@ import { contracts } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { withErrorHandler } from "@/lib/api/route-handler";
 import { unauthorized, notFound } from "@/lib/errors";
+import { requireContractAccess } from "@/lib/api/workspace-guard";
 import { eq, and, lt, sql } from "drizzle-orm";
 
 const STUCK_THRESHOLD_MINUTES = 15;
@@ -15,22 +16,16 @@ export const POST = withErrorHandler(async (_request, ctx) => {
 
   const { id: contractId } = await ctx.params;
 
-  const [contract] = await db
-    .select({ id: contracts.id, status: contracts.status, updatedAt: contracts.updatedAt })
-    .from(contracts)
-    .where(
-      and(
-        eq(contracts.id, contractId),
-        eq(contracts.status, "analyzing"),
-        lt(
-          contracts.updatedAt,
-          sql`now() - interval '${sql.raw(String(STUCK_THRESHOLD_MINUTES))} minutes'`,
-        ),
-      ),
-    )
-    .limit(1);
+  const contract = await requireContractAccess(user.id, contractId);
 
-  if (!contract) throw notFound("未找到卡住的分析任务，或任务仍在正常处理中");
+  if (contract.status !== "analyzing") {
+    throw notFound("合同不在分析状态中");
+  }
+
+  const stuckAt = new Date(Date.now() - STUCK_THRESHOLD_MINUTES * 60 * 1000);
+  if (new Date(contract.updatedAt) > stuckAt) {
+    throw notFound("分析任务仍在正常处理中");
+  }
 
   await db
     .update(contracts)

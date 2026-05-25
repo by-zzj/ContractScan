@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { clauseComments, contracts, profiles } from "@/lib/db/schema";
+import { clauseComments, profiles } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { withErrorHandler } from "@/lib/api/route-handler";
 import { unauthorized, validationError } from "@/lib/errors";
+import { requireContractAccess } from "@/lib/api/workspace-guard";
 import { eq, and, desc } from "drizzle-orm";
 import { z } from "zod";
 
@@ -19,6 +20,8 @@ export const GET = withErrorHandler(async (_request, ctx) => {
   if (!user) throw unauthorized();
 
   const { id: contractId, clauseId } = await ctx.params;
+
+  await requireContractAccess(user.id, contractId);
 
   const comments = await db
     .select({
@@ -52,6 +55,8 @@ export const POST = withErrorHandler(async (request, ctx) => {
 
   const { id: contractId, clauseId } = await ctx.params;
 
+  const contract = await requireContractAccess(user.id, contractId);
+
   const body = await request.json();
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
@@ -65,14 +70,6 @@ export const POST = withErrorHandler(async (request, ctx) => {
   }
 
   const { body: commentBody, parentCommentId } = parsed.data;
-
-  const [contract] = await db
-    .select({ workspaceId: contracts.workspaceId })
-    .from(contracts)
-    .where(eq(contracts.id, contractId))
-    .limit(1);
-
-  if (!contract) throw validationError([{ field: "contractId", message: "合同不存在", code: "not_found" }]);
 
   const [result] = await db
     .insert(clauseComments)

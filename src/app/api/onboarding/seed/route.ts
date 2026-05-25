@@ -108,7 +108,7 @@ export const POST = withErrorHandler(async (_request: NextRequest) => {
       uploadedBy: user.id,
       fileName: "示例合同 — 软件许可协议.pdf",
       filePath: "samples/software-license-agreement.pdf",
-      fileSize: 0,
+      fileSize: 1024,
       fileType: "pdf",
       fileHash: hash,
       pageCount: 3,

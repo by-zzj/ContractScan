@@ -18,6 +18,11 @@ export const GET = withErrorHandler(async (
 
   if (!contract.filePath) throw notFound("合同文件");
 
+  // Sample contracts have no real file in storage
+  if (contract.filePath.startsWith("samples/")) {
+    throw notFound("合同文件（示例合同不含真实文件）");
+  }
+
   const adminClient = createAdminClient();
   const { data } = await adminClient.storage
     .from("contracts")

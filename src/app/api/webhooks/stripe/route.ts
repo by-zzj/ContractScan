@@ -67,14 +67,23 @@ async function handleEvent(event: Stripe.Event) {
 
       const planId = session.metadata?.planId || "pro";
 
-      await db.update(subscriptions)
-        .set({
+      await db.insert(subscriptions)
+        .values({
+          workspaceId,
           stripeCustomerId: customerId,
           stripeSubscriptionId: subId,
           tier: planId === "enterprise" ? "enterprise" : "pro",
           status: "active",
         })
-        .where(eq(subscriptions.workspaceId, workspaceId));
+        .onConflictDoUpdate({
+          target: subscriptions.workspaceId,
+          set: {
+            stripeCustomerId: customerId,
+            stripeSubscriptionId: subId,
+            tier: planId === "enterprise" ? "enterprise" : "pro",
+            status: "active",
+          },
+        });
       break;
     }
 

@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ChevronDown, ChevronUp, Check, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RiskBadge } from "./risk-badge";
-import { CLAUSE_CATEGORY_LABELS } from "@/lib/constants";
+import { RiskHighlightText } from "./risk-highlight-text";
+import { AnnotationDetail } from "./annotation-detail";
+import { CLAUSE_CATEGORY_LABELS, RISK_COLORS } from "@/lib/constants";
+import { parseClauseText, parseRiskNotes } from "@/lib/risk-markup";
 import { CommentThread } from "./comment-thread";
 import type { ContractClause } from "@/types/domain";
 
@@ -12,16 +15,21 @@ interface ClauseCardProps {
   clause: ContractClause;
   contractId: string;
   isActive?: boolean;
+  isHighlighted?: boolean;
   onClick?: () => void;
   onUpdate?: (clause: ContractClause) => void;
 }
 
-export function ClauseCard({ clause, contractId, isActive, onClick, onUpdate }: ClauseCardProps) {
+export function ClauseCard({ clause, contractId, isActive, isHighlighted, onClick, onUpdate }: ClauseCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [note, setNote] = useState(clause.userNote || "");
   const [savingNote, setSavingNote] = useState(false);
+
+  const parsedText = useMemo(() => parseClauseText(clause.clauseText), [clause.clauseText]);
+  const riskNotes = useMemo(() => parseRiskNotes(clause.explanation), [clause.explanation]);
+  const primaryAnnotation = riskNotes.length > 0 ? riskNotes[0] : null;
 
   async function handleAccept() {
     setAccepting(true);
@@ -61,11 +69,15 @@ export function ClauseCard({ clause, contractId, isActive, onClick, onUpdate }: 
   return (
     <div
       className={cn(
-        "rounded-lg border bg-white p-4 transition-all cursor-pointer hover:shadow-sm",
+        "rounded-lg border bg-white p-4 transition-all cursor-pointer hover:shadow-sm border-l-[3px]",
         isActive && "ring-2 ring-primary/30 border-primary/50",
-        !isActive && "border-gray-200",
+        !isActive && !isHighlighted && "border-l-gray-200",
+        isHighlighted && "shadow-md",
         clause.isRiskAccepted && "border-green-200 bg-green-50/30",
       )}
+      style={{
+        borderLeftColor: RISK_COLORS[clause.riskLevel]?.dot,
+      }}
       onClick={onClick}
     >
       <div className="flex items-start justify-between gap-3">
@@ -86,7 +98,13 @@ export function ClauseCard({ clause, contractId, isActive, onClick, onUpdate }: 
               </span>
             )}
           </div>
-          <p className="mt-2 text-sm text-gray-700 line-clamp-2">{clause.clauseText}</p>
+          <p className="mt-2 text-sm text-gray-700 line-clamp-2">
+            {parsedText.segments.length > 0 ? (
+              <RiskHighlightText segments={parsedText.segments} clauseRiskLevel={clause.riskLevel} />
+            ) : (
+              clause.clauseText
+            )}
+          </p>
         </div>
         <button
           type="button"
@@ -99,14 +117,7 @@ export function ClauseCard({ clause, contractId, isActive, onClick, onUpdate }: 
 
       {expanded && (
         <div className="mt-4 space-y-3 border-t border-gray-100 pt-3">
-          <div>
-            <p className="text-xs font-medium text-gray-500">风险分析</p>
-            <p className="mt-1 text-sm text-gray-700">{clause.explanation}</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-gray-500">修改建议</p>
-            <p className="mt-1 text-sm text-gray-700">{clause.suggestion}</p>
-          </div>
+          <AnnotationDetail clause={clause} annotation={primaryAnnotation} />
           {clause.suggestedLanguage && (
             <div>
               <p className="text-xs font-medium text-gray-500">建议替代条款</p>

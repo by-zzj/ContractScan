@@ -17,9 +17,14 @@ import {
 } from "lucide-react";
 import { RiskBadge, RiskBar } from "@/components/contracts/risk-badge";
 import { ClauseCard } from "@/components/contracts/clause-card";
+import { AnnotationLayout } from "@/components/contracts/annotation-layout";
+import { RiskOverviewPanel } from "@/components/contracts/risk-overview-panel";
+import { BatchConsistencyPanel } from "@/components/contracts/batch-consistency-panel";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { toast } from "sonner";
 import { CONTRACT_STATUS_LABELS } from "@/lib/constants";
 import type { Contract, ContractClause } from "@/types/domain";
 
@@ -39,6 +44,11 @@ export default function ContractDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeClauseId, setActiveClauseId] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [viewMode, setViewMode] = useState<"annotated" | "list">("annotated");
+  const [pdfFileUrl, setPdfFileUrl] = useState<string | null>(null);
+  const [pdfUrlLoading, setPdfUrlLoading] = useState(true);
+  const [scrollToPage, setScrollToPage] = useState<number | null>(null);
+  const [highlightedClauseId, setHighlightedClauseId] = useState<string | null>(null);
 
   const handleDownload = useCallback(async () => {
     setDownloading(true);
@@ -47,7 +57,11 @@ export default function ContractDetailPage() {
       const json = await res.json();
       if (json.data?.url) {
         window.open(json.data.url, "_blank");
+      } else {
+        toast.error(json.error?.message || "无法获取文件下载链接");
       }
+    } catch {
+      toast.error("文件下载失败，请稍后重试");
     } finally {
       setDownloading(false);
     }
@@ -119,6 +133,33 @@ export default function ContractDetailPage() {
     fetchContract();
   }, [fetchContract]);
 
+  // Fetch signed PDF URL for annotated view
+  useEffect(() => {
+    if (!data) return;
+    const { contract } = data;
+
+    if (contract.fileType !== "pdf" || contract.filePath.startsWith("samples/")) {
+      setPdfUrlLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    fetch(`/api/contracts/${id}/file`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!cancelled && json.data?.url) {
+          setPdfFileUrl(json.data.url);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPdfUrlLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [data, id]);
+
   // Poll while analyzing
   useEffect(() => {
     if (!data || data.contract.status === "completed" || data.contract.status === "failed") return;
@@ -140,6 +181,31 @@ export default function ContractDetailPage() {
   const sortOrder = { high: 0, medium: 1, low: 2, info: 3 };
   const sortedClauses = [...(data?.clauses || [])].sort(
     (a, b) => sortOrder[a.riskLevel] - sortOrder[b.riskLevel] || b.riskScore - a.riskScore,
+  );
+
+  const handleClauseSelect = useCallback(
+    (clauseId: string) => {
+      setActiveClauseId((prev) => (prev === clauseId ? null : clauseId));
+      const clause = data?.clauses.find((c) => c.id === clauseId);
+      if (clause?.pageNumber) {
+        setScrollToPage(clause.pageNumber);
+      }
+    },
+    [data?.clauses],
+  );
+
+  const handleFocusClause = useCallback(
+    (clauseId: string) => {
+      setActiveClauseId(clauseId);
+      const clause = data?.clauses.find((c) => c.id === clauseId);
+      if (clause?.pageNumber) {
+        setScrollToPage(clause.pageNumber);
+      }
+      document
+        .querySelector(`[data-clause-id="${clauseId}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    },
+    [data?.clauses],
   );
 
   if (loading) {
@@ -279,32 +345,133 @@ export default function ContractDetailPage() {
             info={riskDistribution.info}
           />
 
-          {/* Clause List */}
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900">
-              条款分析结果（{sortedClauses.length} 条）
-            </h2>
-            <div className="mt-3 space-y-3">
-              {sortedClauses.map((clause) => (
-                <ClauseCard
-                  key={clause.id}
-                  clause={clause}
-                  contractId={contract.id}
-                  isActive={activeClauseId === clause.id}
-                  onClick={() => setActiveClauseId(activeClauseId === clause.id ? null : clause.id)}
-                  onUpdate={(updated) => {
-                    setData((prev) => {
-                      if (!prev) return prev;
-                      return {
-                        ...prev,
-                        clauses: prev.clauses.map((c) => c.id === updated.id ? updated : c),
-                      };
-                    });
-                  }}
-                />
-              ))}
-            </div>
-          </div>
+          <RiskOverviewPanel
+            contract={contract}
+            clauses={sortedClauses}
+            riskDistribution={riskDistribution}
+          />
+
+          <BatchConsistencyPanel
+            clauses={sortedClauses}
+            onFocusClause={handleFocusClause}
+          />
+
+          {(() => {
+            const isPdf = contract.fileType === "pdf";
+            const isSample = contract.filePath?.startsWith("samples/");
+            const canShowPdfView = isPdf && !isSample && pdfFileUrl !== null;
+
+            if (!canShowPdfView) {
+              return (
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">
+                    条款分析结果（{sortedClauses.length} 条）
+                  </h2>
+                  <div className="mt-3 space-y-3">
+                    {sortedClauses.map((clause) => (
+                      <div key={clause.id} data-clause-id={clause.id}>
+                        <ClauseCard
+                          clause={clause}
+                          contractId={contract.id}
+                          isActive={activeClauseId === clause.id}
+                          isHighlighted={highlightedClauseId === clause.id}
+                          onClick={() => setActiveClauseId(activeClauseId === clause.id ? null : clause.id)}
+                          onUpdate={(updated) => {
+                            setData((prev) => {
+                              if (!prev) return prev;
+                              return {
+                              ...prev,
+                              clauses: prev.clauses.map((c) => c.id === updated.id ? updated : c),
+                            };
+                          });
+                        }}
+                      />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <Tabs
+                value={viewMode}
+                onValueChange={(v) => setViewMode(v as "annotated" | "list")}
+              >
+                <TabsList>
+                  <TabsTrigger value="annotated">PDF 标注视图</TabsTrigger>
+                  <TabsTrigger value="list">列表视图</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="annotated">
+                  {pdfUrlLoading ? (
+                    <div className="flex items-center justify-center rounded-lg border border-gray-200 bg-white py-20">
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin text-gray-400" />
+                      <span className="text-sm text-gray-500">正在加载 PDF...</span>
+                    </div>
+                  ) : (
+                    <AnnotationLayout
+                      fileUrl={pdfFileUrl}
+                      clauses={sortedClauses}
+                      activeClauseId={activeClauseId}
+                      highlightedClauseId={highlightedClauseId}
+                      scrollToPage={scrollToPage}
+                      onClauseSelect={handleClauseSelect}
+                      onClauseUpdate={(updated) => {
+                        setData((prev) => {
+                          if (!prev) return prev;
+                          return {
+                            ...prev,
+                            clauses: prev.clauses.map((c) => c.id === updated.id ? updated : c),
+                          };
+                        });
+                      }}
+                      onHighlightClick={(clauseId) => {
+                        setActiveClauseId(clauseId);
+                      }}
+                      onHighlightHover={setHighlightedClauseId}
+                      onPageChanged={(pageNumber) => {
+                        const firstClauseOnPage = sortedClauses.find((c) => c.pageNumber === pageNumber);
+                        if (firstClauseOnPage) {
+                          setHighlightedClauseId(firstClauseOnPage.id);
+                        }
+                      }}
+                    />
+                  )}
+                </TabsContent>
+
+                <TabsContent value="list">
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-900">
+                      条款分析结果（{sortedClauses.length} 条）
+                    </h2>
+                    <div className="mt-3 space-y-3">
+                      {sortedClauses.map((clause) => (
+                        <div key={clause.id} data-clause-id={clause.id}>
+                          <ClauseCard
+                            clause={clause}
+                            contractId={contract.id}
+                            isActive={activeClauseId === clause.id}
+                            isHighlighted={highlightedClauseId === clause.id}
+                            onClick={() => setActiveClauseId(activeClauseId === clause.id ? null : clause.id)}
+                            onUpdate={(updated) => {
+                              setData((prev) => {
+                                if (!prev) return prev;
+                                return {
+                                  ...prev,
+                                  clauses: prev.clauses.map((c) => c.id === updated.id ? updated : c),
+                                };
+                              });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </TabsContent>
+              </Tabs>
+            );
+          })()}
         </>
       )}
 

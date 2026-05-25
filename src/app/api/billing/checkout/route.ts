@@ -46,9 +46,12 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     customerId = customer.id;
 
     await db
-      .update(subscriptions)
-      .set({ stripeCustomerId: customerId })
-      .where(eq(subscriptions.workspaceId, workspaceId));
+      .insert(subscriptions)
+      .values({ workspaceId, tier: "free", status: "active", stripeCustomerId: customerId })
+      .onConflictDoUpdate({
+        target: subscriptions.workspaceId,
+        set: { stripeCustomerId: customerId },
+      });
   }
 
   const session = await stripe.checkout.sessions.create({

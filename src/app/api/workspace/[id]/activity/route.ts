@@ -4,6 +4,7 @@ import { auditLogs, profiles } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { withErrorHandler } from "@/lib/api/route-handler";
 import { unauthorized } from "@/lib/errors";
+import { requireWorkspaceMembership } from "@/lib/api/workspace-guard";
 import { eq, desc, and } from "drizzle-orm";
 
 const PAGE_SIZE = 20;
@@ -14,6 +15,9 @@ export const GET = withErrorHandler(async (request: NextRequest, ctx) => {
   if (!user) throw unauthorized();
 
   const { id: workspaceId } = await ctx.params;
+
+  await requireWorkspaceMembership(user.id, workspaceId);
+
   const url = new URL(request.url);
   const page = parseInt(url.searchParams.get("page") || "1", 10);
   const limit = Math.min(parseInt(url.searchParams.get("limit") || String(PAGE_SIZE), 10), 50);

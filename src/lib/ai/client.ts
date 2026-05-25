@@ -122,8 +122,15 @@ const claudeProvider: AiProvider = {
 // Response Parser
 // ---------------------------------------------------------------------------
 
+const VALID_RISK_LEVELS = new Set<string>(["high", "medium", "low", "info"]);
+const VALID_CATEGORIES = new Set<string>([
+  "indemnification", "limitation_of_liability", "termination",
+  "confidentiality", "payment_terms", "intellectual_property",
+  "non_compete", "governing_law", "force_majeure",
+  "data_privacy", "warranty", "dispute_resolution", "other",
+]);
+
 function parseAiResponse(raw: string): AiAnalysisOutput {
-  // Try to extract JSON from the response (handle markdown code blocks)
   let json = raw.trim();
 
   const codeBlockMatch = json.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -131,15 +138,45 @@ function parseAiResponse(raw: string): AiAnalysisOutput {
     json = codeBlockMatch[1].trim();
   }
 
-  const parsed = JSON.parse(json) as Record<string, unknown>;
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return {
+      riskLevel: "info",
+      riskScore: 0,
+      category: "other",
+      explanation: `AI 返回了无法解析的响应`,
+      suggestion: "请人工审查该条款",
+      suggestedLanguage: null,
+    };
+  }
+
+  const rawLevel = String(parsed.riskLevel ?? "").toLowerCase();
+  const riskLevel = (
+    VALID_RISK_LEVELS.has(rawLevel) ? rawLevel : "info"
+  ) as AiAnalysisOutput["riskLevel"];
+
+  const riskScore = typeof parsed.riskScore === "number"
+    ? Math.round(Math.min(100, Math.max(0, parsed.riskScore)))
+    : typeof parsed.riskScore === "string"
+      ? Math.round(Math.min(100, Math.max(0, Number(parsed.riskScore) || 0)))
+      : 0;
+
+  const rawCategory = String(parsed.category ?? "").toLowerCase();
+  const category = (
+    VALID_CATEGORIES.has(rawCategory) ? rawCategory : "other"
+  ) as AiAnalysisOutput["category"];
 
   return {
-    riskLevel: (parsed.riskLevel as AiAnalysisOutput["riskLevel"]) || "info",
-    riskScore: typeof parsed.riskScore === "number" ? parsed.riskScore : 50,
-    category: (parsed.category as AiAnalysisOutput["category"]) || "other",
+    riskLevel,
+    riskScore,
+    category,
     explanation: String(parsed.explanation || "无法分析该条款"),
     suggestion: String(parsed.suggestion || "请人工审查该条款"),
-    suggestedLanguage: parsed.suggestedLanguage as string | null | undefined ?? null,
+    suggestedLanguage: typeof parsed.suggestedLanguage === "string"
+      ? parsed.suggestedLanguage
+      : null,
   };
 }
 

@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { workspaces } from "@/lib/db/schema";
+import { workspaces, workspaceMembers, subscriptions } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { withErrorHandler } from "@/lib/api/route-handler";
 import { unauthorized } from "@/lib/errors";
 import { eq, and, sql, inArray } from "drizzle-orm";
-import { workspaceMembers } from "@/lib/db/schema";
 
 export const GET = withErrorHandler(async (_request: NextRequest) => {
   const supabase = await createClient();
@@ -35,6 +34,12 @@ export const GET = withErrorHandler(async (_request: NextRequest) => {
       workspaceId: workspace.id,
       userId: user.id,
       role: "owner",
+    });
+
+    await db.insert(subscriptions).values({
+      workspaceId: workspace.id,
+      tier: "free",
+      status: "active",
     });
 
     return NextResponse.json({ data: workspace });

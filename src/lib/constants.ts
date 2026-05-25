@@ -138,6 +138,20 @@ export const CIRCUIT_BREAKER_THRESHOLD = 5;
 export const CIRCUIT_BREAKER_RESET_MS = 60_000;
 
 // ---------------------------------------------------------------------------
+// PDF Highlight Opacity Presets
+// ---------------------------------------------------------------------------
+
+export const PDF_HIGHLIGHT_OPACITY = {
+  high: { fill: 0.22, stroke: 0.45 },
+  medium: { fill: 0.22, stroke: 0.45 },
+  low: { fill: 0.18, stroke: 0.4 },
+  info: { fill: 0.18, stroke: 0.4 },
+  hoverBoost: 0.1,
+  activeBoost: 0.15,
+  activeStrokeWidth: 2,
+} as const;
+
+// ---------------------------------------------------------------------------
 // Auth
 // ---------------------------------------------------------------------------
 
