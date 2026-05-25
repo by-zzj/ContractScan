@@ -55,6 +55,11 @@ class ContractServiceImplTest {
         @DisplayName("creates contract record and returns presigned upload URL")
         void shouldCreateContractAndReturnUploadUrl() {
             when(fileStorageService.generateUploadUrl(eq(WS_ID), any())).thenReturn("http://minio:9000/upload-url");
+            when(contractMapper.insert(any(Contract.class))).thenAnswer(inv -> {
+                Contract c = inv.getArgument(0);
+                c.setId(CONTRACT_ID);
+                return 1;
+            });
 
             ContractUploadResult result = contractService.createUpload(
                     USER_ID, WS_ID, "contract.pdf", "pdf", 1024000L);

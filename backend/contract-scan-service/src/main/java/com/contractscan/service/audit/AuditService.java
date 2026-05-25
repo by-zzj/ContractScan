@@ -18,11 +18,11 @@ public class AuditService {
     public void log(String workspaceId, String userId, String action, String resource, String details) {
         AuditLog log = new AuditLog();
         log.setWorkspaceId(workspaceId);
-        log.setUserId(userId);
+        log.setActorId(userId);
         log.setAction(action);
-        log.setResource(resource);
-        log.setDetails(details);
-        log.setIpAddress("");
+        log.setResourceType(resource);
+        log.setResourceId("");
+        log.setMetadata(details);
         log.setCreatedAt(LocalDateTime.now());
         auditLogMapper.insert(log);
     }

@@ -93,11 +93,11 @@ public class DashboardController {
                         a[0] + b[0], a[1] + b[1], a[2] + b[2]
                 });
 
-        int totalClauses = contractIds.isEmpty() ? 0 :
+        long totalClauses = contractIds.isEmpty() ? 0L :
                 clauseMapper.selectCount(
                         new LambdaQueryWrapper<ContractClause>()
                                 .in(ContractClause::getContractId, contractIds));
-        int info = totalClauses - counts[0] - counts[1] - counts[2];
+        int info = (int) (totalClauses - counts[0] - counts[1] - counts[2]);
 
         return ResponseEntity.ok(ApiResponse.ok(
                 new RiskDistribution(counts[0], counts[1], counts[2], Math.max(0, info))));

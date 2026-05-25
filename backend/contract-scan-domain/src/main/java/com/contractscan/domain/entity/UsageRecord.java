@@ -25,7 +25,18 @@ public class UsageRecord {
     @TableField("contract_id")
     private String contractId;
 
+    @TableField("user_id")
+    private String userId;
+
     private String action;
+
+    private String tier;
+
+    @TableField("page_count")
+    private Integer pageCount;
+
+    @TableField("clause_count")
+    private Integer clauseCount;
 
     @TableField("tokens_used")
     private Integer tokensUsed;

@@ -28,6 +28,9 @@ public class WorkspaceInvitation {
     @TableField("invitee_email")
     private String inviteeEmail;
 
+    @TableField("invitee_id")
+    private String inviteeId;
+
     private String token;
 
     private String role;

@@ -66,6 +66,16 @@ class AuthServiceImplTest {
         void shouldCreateAllEntities() {
             when(profileMapper.selectOne(any())).thenReturn(null);
             when(passwordEncoder.encode(PASSWORD)).thenReturn(HASHED_PASSWORD);
+            when(profileMapper.insert(any(Profile.class))).thenAnswer(inv -> {
+                Profile p = inv.getArgument(0);
+                p.setId(USER_ID);
+                return 1;
+            });
+            when(workspaceMapper.insert(any(Workspace.class))).thenAnswer(inv -> {
+                Workspace w = inv.getArgument(0);
+                w.setId(WORKSPACE_ID);
+                return 1;
+            });
 
             authService.register(EMAIL, PASSWORD, FULL_NAME, "zh-CN");
 
@@ -97,6 +107,16 @@ class AuthServiceImplTest {
         void shouldDefaultLanguage() {
             when(profileMapper.selectOne(any())).thenReturn(null);
             when(passwordEncoder.encode(PASSWORD)).thenReturn(HASHED_PASSWORD);
+            when(profileMapper.insert(any(Profile.class))).thenAnswer(inv -> {
+                Profile p = inv.getArgument(0);
+                p.setId(USER_ID);
+                return 1;
+            });
+            when(workspaceMapper.insert(any(Workspace.class))).thenAnswer(inv -> {
+                Workspace w = inv.getArgument(0);
+                w.setId(WORKSPACE_ID);
+                return 1;
+            });
 
             authService.register(EMAIL, PASSWORD, FULL_NAME, null);
 

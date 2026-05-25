@@ -26,7 +26,7 @@ class ClauseChunkerTest {
         @Test
         @DisplayName("splits text by Chinese clause markers")
         void shouldSplitByChineseClauseMarkers() {
-            String text = "第一条 甲方应按时付款。乙方应按时交货。\n第二条 合同期限为三年，自签署之日起生效。";
+            String text = "第一条 " + "A".repeat(60) + "\n第二条 " + "B".repeat(60);
             List<String> clauses = chunker.chunk(text);
             assertThat(clauses).hasSizeGreaterThanOrEqualTo(1);
         }

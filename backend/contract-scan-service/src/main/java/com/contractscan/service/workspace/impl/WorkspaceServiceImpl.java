@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.contractscan.common.enums.InvitationStatus;
 import com.contractscan.common.enums.WorkspaceRole;
 import com.contractscan.common.exception.BusinessExceptions;
+import com.contractscan.domain.entity.Contract;
 import com.contractscan.domain.entity.Profile;
 import com.contractscan.domain.entity.Workspace;
 import com.contractscan.domain.entity.WorkspaceInvitation;
@@ -92,8 +93,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
                     new LambdaQueryWrapper<WorkspaceMember>()
                             .eq(WorkspaceMember::getWorkspaceId, ws.getId()));
             long contractCount = contractMapper.selectCount(
-                    new LambdaQueryWrapper<>()
-                            .eq(com.contractscan.domain.entity.Contract::getWorkspaceId, ws.getId()));
+                    new LambdaQueryWrapper<Contract>()
+                            .eq(Contract::getWorkspaceId, ws.getId()));
             return toDto(ws, member != null ? member.getRole() : "",
                     memberCount, contractCount);
         }).toList();
@@ -116,8 +117,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
                 new LambdaQueryWrapper<WorkspaceMember>()
                         .eq(WorkspaceMember::getWorkspaceId, workspaceId));
         long contractCount = contractMapper.selectCount(
-                new LambdaQueryWrapper<>()
-                        .eq(com.contractscan.domain.entity.Contract::getWorkspaceId, workspaceId));
+                new LambdaQueryWrapper<Contract>()
+                        .eq(Contract::getWorkspaceId, workspaceId));
 
         return toDto(workspace, member != null ? member.getRole() : "", memberCount, contractCount);
     }

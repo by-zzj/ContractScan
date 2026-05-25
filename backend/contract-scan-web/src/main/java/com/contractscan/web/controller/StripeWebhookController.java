@@ -39,7 +39,7 @@ public class StripeWebhookController {
 
         StripeEvent event = new StripeEvent();
         event.setEventType("webhook");
-        event.setEventData(payload);
+        event.setRawBody(payload);
         event.setCreatedAt(LocalDateTime.now());
         stripeEventMapper.insert(event);
 

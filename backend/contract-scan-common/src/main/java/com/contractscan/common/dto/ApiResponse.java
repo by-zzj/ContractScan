@@ -21,7 +21,7 @@ public record ApiResponse<T>(
         return new ApiResponse<>(true, data, meta, null);
     }
 
-    public static <T> ApiResponse<T> collection(List<T> data, long total, int page, int pageSize) {
+    public static <T> ApiResponse<List<T>> collection(List<T> data, long total, int page, int pageSize) {
         return new ApiResponse<>(true, data, new PaginationMeta(total, page, pageSize,
                 (int) Math.ceil((double) total / pageSize)), null);
     }

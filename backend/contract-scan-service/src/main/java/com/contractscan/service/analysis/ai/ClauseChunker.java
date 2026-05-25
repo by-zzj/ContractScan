@@ -44,6 +44,20 @@ public class ClauseChunker {
             String trimmed = para.trim();
             if (trimmed.isEmpty()) continue;
 
+            if (trimmed.length() > MAX_CHUNK_CHARS) {
+                if (buffer.length() > 0) {
+                    result.add(buffer.toString().trim());
+                    buffer.setLength(0);
+                }
+                int start = 0;
+                while (start < trimmed.length()) {
+                    int end = Math.min(start + MAX_CHUNK_CHARS, trimmed.length());
+                    result.add(trimmed.substring(start, end));
+                    start = end;
+                }
+                continue;
+            }
+
             if (buffer.length() + trimmed.length() > MAX_CHUNK_CHARS && buffer.length() > 0) {
                 result.add(buffer.toString().trim());
                 buffer.setLength(0);

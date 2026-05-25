@@ -38,7 +38,7 @@ public class FileStorageService {
                             .method(Method.PUT)
                             .bucket(bucketName)
                             .object(objectKey)
-                            .expiry(preSignedExpirySeconds, TimeUnit.SECONDS)
+                            .expiry(presignedExpirySeconds, TimeUnit.SECONDS)
                             .build());
         } catch (Exception e) {
             throw BusinessExceptions.aiServiceError("文件上传服务异常");

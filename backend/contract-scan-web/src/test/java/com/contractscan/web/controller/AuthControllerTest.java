@@ -1,39 +1,32 @@
 package com.contractscan.web.controller;
 
-import com.contractscan.common.enums.WorkspaceRole;
 import com.contractscan.service.auth.AuthService;
 import com.contractscan.service.auth.JwtTokenProvider;
 import com.contractscan.service.auth.dto.LoginResult;
 import com.contractscan.service.auth.dto.TokenPair;
 import com.contractscan.service.auth.dto.UserDto;
-import com.contractscan.web.security.JwtAuthFilter;
-import com.contractscan.web.security.SecurityConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.bean.MockBean;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.FilterType;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(value = AuthController.class,
-        excludeFilters = {
-                @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = {
-                        SecurityConfig.class, JwtAuthFilter.class
-                })
-        })
+@WebMvcTest(AuthController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @DisplayName("AuthController")
 class AuthControllerTest {
 
@@ -49,9 +42,10 @@ class AuthControllerTest {
         @Test
         @DisplayName("returns 201 with tokens on successful registration")
         void shouldReturnCreated() throws Exception {
+            when(authService.register(anyString(), anyString(), anyString(), any()))
+                    .thenReturn(null);
             LoginResult loginResult = new LoginResult("access-token", "refresh-token",
                     new LoginResult.UserInfo("user-1", "test@test.com", "Test User"));
-
             when(authService.login(eq("test@test.com"), eq("Test1234!"))).thenReturn(loginResult);
 
             mockMvc.perform(post("/api/auth/register")
@@ -96,7 +90,6 @@ class AuthControllerTest {
         void shouldReturnOk() throws Exception {
             LoginResult loginResult = new LoginResult("access-token", "refresh-token",
                     new LoginResult.UserInfo("user-1", "test@test.com", "Test User"));
-
             when(authService.login("test@test.com", "Test1234!")).thenReturn(loginResult);
 
             mockMvc.perform(post("/api/auth/login")

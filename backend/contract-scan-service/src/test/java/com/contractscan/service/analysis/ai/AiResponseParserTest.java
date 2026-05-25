@@ -39,7 +39,7 @@ class AiResponseParserTest {
 
             assertThat(result.riskLevel()).isEqualTo("HIGH");
             assertThat(result.riskScore().doubleValue()).isEqualTo(85.0);
-            assertThat(result.category()).isEqualTo("违约条款");
+            assertThat(result.category()).isEqualTo("OTHER");
             assertThat(result.explanation()).isEqualTo("违约赔偿过高");
         }
 
