@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Upload, FileText, CheckCircle2, XCircle, Loader2, AlertTriangle } from "lucide-react";
+import { authFetch } from "@/lib/api/client";
 import { FileDropZone, FilePreviewList } from "@/components/shared/file-drop-zone";
 import { Button } from "@/components/ui/button";
 import { useUpload } from "@/hooks/use-upload";
@@ -16,11 +17,12 @@ export default function UploadPage() {
   });
 
   useEffect(() => {
-    fetch("/api/workspace")
+    authFetch("/api/workspaces")
       .then((r) => r.json())
       .then((data) => {
-        if (data.data?.id) {
-          setWorkspaceId(data.data.id);
+        const workspaces = data.data || [];
+        if (workspaces.length > 0) {
+          setWorkspaceId(workspaces[0].id);
           setWorkspaceReady(true);
         }
       })

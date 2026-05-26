@@ -261,3 +261,99 @@ class ApiClient {
 export const api = new ApiClient(
   process.env.NEXT_PUBLIC_API_URL || "",
 );
+
+// ---------------------------------------------------------------------------
+// authFetch — drop-in replacement for fetch() that attaches the JWT token
+// ---------------------------------------------------------------------------
+
+let _refreshPromise: Promise<boolean> | null = null;
+
+function getAccessTokenSync(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+function getRefreshTokenSync(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
+async function doRefresh(): Promise<boolean> {
+  const refreshToken = getRefreshTokenSync();
+  if (!refreshToken) return false;
+
+  const res = await fetch("/api/auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
+
+  if (!res.ok) {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    return false;
+  }
+
+  const json = await res.json();
+  if (json.success && json.data) {
+    localStorage.setItem(ACCESS_TOKEN_KEY, json.data.accessToken);
+    localStorage.setItem(REFRESH_TOKEN_KEY, json.data.refreshToken);
+    return true;
+  }
+
+  return false;
+}
+
+async function tryRefresh(): Promise<boolean> {
+  if (_refreshPromise) return _refreshPromise;
+  _refreshPromise = doRefresh();
+  const result = await _refreshPromise;
+  _refreshPromise = null;
+  return result;
+}
+
+/**
+ * A drop-in replacement for {@link fetch} that automatically attaches the JWT
+ * Bearer token and attempts a transparent token refresh on 401 responses.
+ *
+ * Usage:
+ * ```
+ * import { authFetch } from "@/lib/api/client";
+ * const res = await authFetch("/api/dashboard");
+ * ```
+ */
+export async function authFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const token = getAccessTokenSync();
+
+  const headers = new Headers(init?.headers);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const augmentedInit: RequestInit = { ...init, headers };
+
+  let res = await fetch(input, augmentedInit);
+
+  if (res.status === 401 && getRefreshTokenSync()) {
+    const refreshed = await tryRefresh();
+    if (refreshed) {
+      const newToken = getAccessTokenSync();
+      if (newToken) {
+        headers.set("Authorization", `Bearer ${newToken}`);
+      }
+      res = await fetch(input, { ...augmentedInit, headers });
+    } else {
+      if (typeof window !== "undefined") {
+        window.location.href = "/login";
+      }
+    }
+  }
+
+  return res;
+}

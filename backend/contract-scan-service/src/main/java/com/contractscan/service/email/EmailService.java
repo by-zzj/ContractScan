@@ -29,4 +29,11 @@ public class EmailService {
     public void sendQuotaWarningEmail(String toEmail, int used, int limit) {
         log.info("Sending quota warning email to={} used={} limit={}", toEmail, used, limit);
     }
+
+    public void sendObligationReminder(String toEmail, String assigneeName, String obligationTitle,
+                                        String contractName, String dueDate, int daysUntilDue) {
+        log.info("Sending obligation reminder to={} assignee={} title={} contract={} dueDate={} daysUntilDue={}",
+                toEmail, assigneeName, obligationTitle, contractName, dueDate, daysUntilDue);
+        // TODO: Integrate with Resend SDK for actual email sending
+    }
 }

@@ -11,6 +11,13 @@ public interface AuthService {
 
     LoginResult login(String email, String password);
 
+    /**
+     * Handle OAuth2/Social login.
+     * Finds existing profile by OAuth provider+id, or by email (link), or creates new.
+     */
+    LoginResult handleOAuthLogin(String provider, String providerId,
+                                 String email, String name, String avatarUrl);
+
     TokenPair refreshAccessToken(String refreshToken);
 
     void logout(String userId, String refreshToken);

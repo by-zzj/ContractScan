@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Activity, FileText, UserPlus, CreditCard, Settings, AlertTriangle } from "lucide-react";
+import { authFetch } from "@/lib/api/client";
 
 interface ActivityEntry {
   id: string;
@@ -38,7 +39,7 @@ export function ActivityFeed({ workspaceId }: { workspaceId: string }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/workspace/${workspaceId}/activity`)
+    authFetch(`/api/workspaces/${workspaceId}/dashboard/audit-logs?size=20`)
       .then((r) => r.json())
       .then((json) => setActivities(json.data || []))
       .finally(() => setLoading(false));
@@ -91,7 +92,7 @@ export function ActivityFeed({ workspaceId }: { workspaceId: string }) {
                 <span className="font-medium">{entry.actorName || "用户"}</span>{" "}
                 {label}
                 {contractName && (
-                  <span className="ml-1 text-gray-500">"{contractName}"</span>
+                  <span className="ml-1 text-gray-500">&ldquo;{contractName}&rdquo;</span>
                 )}
               </p>
               <p className="text-xs text-gray-400">

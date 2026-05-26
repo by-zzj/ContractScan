@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { authFetch } from "@/lib/api/client";
 import {
   FileText,
   Search,
@@ -46,10 +47,11 @@ export default function ContractsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("");
 
   useEffect(() => {
-    fetch("/api/workspace")
+    authFetch("/api/workspaces")
       .then((r) => r.json())
       .then((data) => {
-        if (data.data?.id) setWorkspaceId(data.data.id);
+        const workspaces = data.data || [];
+if (workspaces.length > 0) setWorkspaceId(workspaces[0].id);
       })
       .catch(() => {});
   }, []);

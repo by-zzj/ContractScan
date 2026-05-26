@@ -37,5 +37,11 @@ public class AuditLog {
     @TableField(value = "metadata", typeHandler = JacksonTypeHandler.class)
     private String metadata;
 
+    @TableField("ip_address")
+    private String ipAddress;
+
+    @TableField(value = "changes_json", typeHandler = JacksonTypeHandler.class)
+    private String changesJson;
+
     private LocalDateTime createdAt;
 }

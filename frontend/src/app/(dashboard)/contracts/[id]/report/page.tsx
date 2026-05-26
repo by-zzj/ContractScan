@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/error-state";
 import { RISK_LEVEL_LABELS, CLAUSE_CATEGORY_LABELS, CONTRACT_STATUS_LABELS } from "@/lib/constants";
 import type { Contract, ContractClause } from "@/types/domain";
+import { authFetch } from "@/lib/api/client";
 
 interface ReportData {
   contract: Contract;
@@ -17,16 +18,29 @@ interface ReportData {
 export default function ReportPage() {
   const params = useParams();
   const id = params.id as string;
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Fetch workspace ID first
   useEffect(() => {
+    authFetch("/api/workspaces")
+      .then((r) => r.json())
+      .then((d) => {
+        const workspaces = d.data || [];
+        if (workspaces.length > 0) setWorkspaceId(workspaces[0].id);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!workspaceId) return;
     async function load() {
       try {
         const [contractRes, clausesRes] = await Promise.all([
-          fetch(`/api/contracts/${id}`),
-          fetch(`/api/contracts/${id}/clauses`),
+          authFetch(`/api/workspaces/${workspaceId}/contracts/${id}`),
+          authFetch(`/api/workspaces/${workspaceId}/contracts/${id}/analysis`),
         ]);
         if (!contractRes.ok) throw new Error("加载合同失败");
         const contractJson = await contractRes.json();
@@ -42,7 +56,7 @@ export default function ReportPage() {
       }
     }
     load();
-  }, [id]);
+  }, [id, workspaceId]);
 
   useEffect(() => {
     if (data) {

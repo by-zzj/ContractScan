@@ -5,17 +5,19 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@TableName("contracts")
+@TableName(value = "contracts", autoResultMap = true)
 public class Contract {
 
     @TableId(type = IdType.ASSIGN_UUID)
@@ -47,6 +49,9 @@ public class Contract {
 
     private String status;
 
+    @TableField("is_masked")
+    private Boolean isMasked;
+
     @TableField("overall_risk_score")
     private BigDecimal overallRiskScore;
 
@@ -62,6 +67,21 @@ public class Contract {
     @TableLogic(value = "null", delval = "NOW()")
     @TableField("deleted_at")
     private LocalDateTime deletedAt;
+
+    @TableField("version")
+    private Integer version;
+
+    @TableField("parent_contract_id")
+    private String parentContractId;
+
+    @TableField("version_note")
+    private String versionNote;
+
+    @TableField("change_summary")
+    private String changeSummary;
+
+    @TableField(value = "tags", typeHandler = JacksonTypeHandler.class)
+    private List<String> tags;
 
     private LocalDateTime createdAt;
 

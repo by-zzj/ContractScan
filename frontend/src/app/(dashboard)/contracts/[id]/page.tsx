@@ -27,6 +27,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { CONTRACT_STATUS_LABELS } from "@/lib/constants";
 import type { Contract, ContractClause } from "@/types/domain";
+import { authFetch } from "@/lib/api/client";
 
 type AnalysisData = {
   contract: Contract;
@@ -39,6 +40,7 @@ export default function ContractDetailPage() {
   const params = useParams();
   const id = params.id as string;
 
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [data, setData] = useState<AnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,13 +52,27 @@ export default function ContractDetailPage() {
   const [scrollToPage, setScrollToPage] = useState<number | null>(null);
   const [highlightedClauseId, setHighlightedClauseId] = useState<string | null>(null);
 
+  // Fetch workspace ID first
+  useEffect(() => {
+    authFetch("/api/workspaces")
+      .then((r) => r.json())
+      .then((data) => {
+        const workspaces = data.data || [];
+        if (workspaces.length > 0) {
+          setWorkspaceId(workspaces[0].id);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleDownload = useCallback(async () => {
+    if (!workspaceId) return;
     setDownloading(true);
     try {
-      const res = await fetch(`/api/contracts/${id}/file`);
+      const res = await authFetch(`/api/workspaces/${workspaceId}/contracts/${id}/download`);
       const json = await res.json();
-      if (json.data?.url) {
-        window.open(json.data.url, "_blank");
+      if (json.data?.downloadUrl) {
+        window.open(json.data.downloadUrl, "_blank");
       } else {
         toast.error(json.error?.message || "无法获取文件下载链接");
       }
@@ -102,11 +118,11 @@ export default function ContractDetailPage() {
 
   const fetchContract = useCallback(async () => {
     try {
-      const res = await fetch(`/api/contracts/${id}`);
+      const res = await authFetch(`/api/workspaces/${workspaceId}/contracts/${id}`);
       if (!res.ok) throw new Error("加载合同失败");
       const json = await res.json();
 
-      const clausesRes = await fetch(`/api/contracts/${id}/clauses`);
+      const clausesRes = await authFetch(`/api/workspaces/${workspaceId}/contracts/${id}/analysis`);
       if (!clausesRes.ok) throw new Error("加载条款失败");
       const clausesJson = await clausesRes.json();
 
@@ -127,11 +143,13 @@ export default function ContractDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, workspaceId]);
 
   useEffect(() => {
-    fetchContract();
-  }, [fetchContract]);
+    if (workspaceId) {
+      queueMicrotask(() => fetchContract());
+    }
+  }, [fetchContract, workspaceId]);
 
   // Fetch signed PDF URL for annotated view
   useEffect(() => {
@@ -139,17 +157,17 @@ export default function ContractDetailPage() {
     const { contract } = data;
 
     if (contract.fileType !== "pdf" || contract.filePath.startsWith("samples/")) {
-      setPdfUrlLoading(false);
+      queueMicrotask(() => setPdfUrlLoading(false));
       return;
     }
 
     let cancelled = false;
 
-    fetch(`/api/contracts/${id}/file`)
+    authFetch(`/api/workspaces/${workspaceId}/contracts/${id}/download`)
       .then((r) => r.json())
       .then((json) => {
-        if (!cancelled && json.data?.url) {
-          setPdfFileUrl(json.data.url);
+        if (!cancelled && json.data?.downloadUrl) {
+          setPdfFileUrl(json.data.downloadUrl);
         }
       })
       .catch(() => {})
@@ -165,7 +183,7 @@ export default function ContractDetailPage() {
     if (!data || data.contract.status === "completed" || data.contract.status === "failed") return;
 
     const interval = setInterval(() => {
-      fetch(`/api/contracts/${id}`)
+      authFetch(`/api/workspaces/${workspaceId}/contracts/${id}`)
         .then((r) => r.json())
         .then((json) => {
           if (json.data?.status === "completed" || json.data?.status === "failed") {
@@ -373,6 +391,7 @@ export default function ContractDetailPage() {
                         <ClauseCard
                           clause={clause}
                           contractId={contract.id}
+                          workspaceId={workspaceId!}
                           isActive={activeClauseId === clause.id}
                           isHighlighted={highlightedClauseId === clause.id}
                           onClick={() => setActiveClauseId(activeClauseId === clause.id ? null : clause.id)}
@@ -413,6 +432,7 @@ export default function ContractDetailPage() {
                     <AnnotationLayout
                       fileUrl={pdfFileUrl}
                       clauses={sortedClauses}
+                      workspaceId={workspaceId!}
                       activeClauseId={activeClauseId}
                       highlightedClauseId={highlightedClauseId}
                       scrollToPage={scrollToPage}
@@ -451,6 +471,7 @@ export default function ContractDetailPage() {
                           <ClauseCard
                             clause={clause}
                             contractId={contract.id}
+                            workspaceId={workspaceId!}
                             isActive={activeClauseId === clause.id}
                             isHighlighted={highlightedClauseId === clause.id}
                             onClick={() => setActiveClauseId(activeClauseId === clause.id ? null : clause.id)}

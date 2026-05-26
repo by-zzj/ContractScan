@@ -161,3 +161,43 @@ export interface SubscriptionEvent {
   stripeSubscriptionId: string | null;
   createdAt: Date;
 }
+
+// ---------------------------------------------------------------------------
+// Document Annotations
+// ---------------------------------------------------------------------------
+
+export type AnnotationType =
+  | "highlight"
+  | "underline"
+  | "comment"
+  | "strikeout"
+  | "rectangle";
+
+export interface AnnotationPosition {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  anchor?: {
+    paragraphIndex: number;
+    charOffset: number;
+  };
+}
+
+export interface DocumentAnnotation {
+  id: string;
+  contractId: string;
+  userId: string;
+  annotationType: AnnotationType;
+  color: string;
+  position: AnnotationPosition;
+  content: string;
+  riskInfo?: {
+    riskLevel?: RiskLevel;
+    category?: ClauseCategory;
+    note?: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}

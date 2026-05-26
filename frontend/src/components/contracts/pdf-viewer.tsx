@@ -90,7 +90,9 @@ export function PdfViewer({
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const onPageChangedRef = useRef(onPageChanged);
-  onPageChangedRef.current = onPageChanged;
+  useEffect(() => {
+    onPageChangedRef.current = onPageChanged;
+  }, [onPageChanged]);
 
   // -------------------------------------------------------------------
   // ResizeObserver — measure container width

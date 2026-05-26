@@ -69,7 +69,8 @@ public class ContractController {
         String userId = SecurityContextUtil.getCurrentUserId();
         List<ContractDto> contracts = contractService.listContracts(
                 userId, workspaceId, status, search, sortBy, sortOrder, page, pageSize);
-        return ResponseEntity.ok(ApiResponse.ok(contracts));
+        long total = contractService.countContracts(userId, workspaceId, status, search);
+        return ResponseEntity.ok(ApiResponse.collection(contracts, total, page, pageSize));
     }
 
     @GetMapping("/{contractId}")

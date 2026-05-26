@@ -12,6 +12,17 @@ spring:
     init:
       mode: always
 
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
+          github:
+            client-id: test-github-client-id
+            client-secret: test-github-client-secret
+
 jwt:
   secret: test-secret-key-that-is-long-enough-for-hmac-sha256-minimum-32-bytes-length
   access-token-expiration: 900000

@@ -19,7 +19,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
       if (!isAuthenticated) {
         router.push("/login");
       }
-      setIsChecking(false);
+      queueMicrotask(() => setIsChecking(false));
     }
   }, [isLoading, isAuthenticated, router]);
 

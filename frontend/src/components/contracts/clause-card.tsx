@@ -8,19 +8,21 @@ import { RiskHighlightText } from "./risk-highlight-text";
 import { AnnotationDetail } from "./annotation-detail";
 import { CLAUSE_CATEGORY_LABELS, RISK_COLORS } from "@/lib/constants";
 import { parseClauseText, parseRiskNotes } from "@/lib/risk-markup";
+import { authFetch } from "@/lib/api/client";
 import { CommentThread } from "./comment-thread";
 import type { ContractClause } from "@/types/domain";
 
 interface ClauseCardProps {
   clause: ContractClause;
   contractId: string;
+  workspaceId: string;
   isActive?: boolean;
   isHighlighted?: boolean;
   onClick?: () => void;
   onUpdate?: (clause: ContractClause) => void;
 }
 
-export function ClauseCard({ clause, contractId, isActive, isHighlighted, onClick, onUpdate }: ClauseCardProps) {
+export function ClauseCard({ clause, contractId, workspaceId, isActive, isHighlighted, onClick, onUpdate }: ClauseCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
@@ -34,8 +36,8 @@ export function ClauseCard({ clause, contractId, isActive, isHighlighted, onClic
   async function handleAccept() {
     setAccepting(true);
     try {
-      const res = await fetch(`/api/contracts/${contractId}/clauses/${clause.id}`, {
-        method: "PATCH",
+      const res = await authFetch(`/api/workspaces/${workspaceId}/contracts/${contractId}/clauses/${clause.id}`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isRiskAccepted: !clause.isRiskAccepted }),
       });
@@ -51,8 +53,8 @@ export function ClauseCard({ clause, contractId, isActive, isHighlighted, onClic
   async function handleSaveNote() {
     setSavingNote(true);
     try {
-      const res = await fetch(`/api/contracts/${contractId}/clauses/${clause.id}`, {
-        method: "PATCH",
+      const res = await authFetch(`/api/workspaces/${workspaceId}/contracts/${contractId}/clauses/${clause.id}`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userNote: note }),
       });
@@ -182,7 +184,7 @@ export function ClauseCard({ clause, contractId, isActive, isHighlighted, onClic
             )}
           </div>
 
-          <CommentThread contractId={contractId} clauseId={clause.id} />
+          <CommentThread contractId={contractId} clauseId={clause.id} workspaceId={workspaceId} />
         </div>
       )}
     </div>

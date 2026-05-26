@@ -17,5 +17,7 @@ public interface ContractService {
 
     long countByStatus(String userId, String workspaceId, String status);
 
+    long countContracts(String userId, String workspaceId, String status, String search);
+
     void deleteContract(String userId, String workspaceId, String contractId);
 }

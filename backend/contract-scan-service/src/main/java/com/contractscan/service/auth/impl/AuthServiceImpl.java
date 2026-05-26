@@ -145,6 +145,101 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    @Transactional
+    public LoginResult handleOAuthLogin(String provider, String providerId,
+                                         String email, String name, String avatarUrl) {
+        // 1. Try to find by OAuth provider + provider ID
+        Profile profile = profileMapper.selectOne(
+                new LambdaQueryWrapper<Profile>()
+                        .eq(Profile::getOauthProvider, provider)
+                        .eq(Profile::getOauthProviderId, providerId));
+
+        if (profile != null) {
+            // Existing OAuth user — update name/avatar if changed
+            boolean updated = false;
+            if (name != null && !name.equals(profile.getFullName())) {
+                profile.setFullName(name);
+                updated = true;
+            }
+            if (avatarUrl != null && !avatarUrl.equals(profile.getAvatarUrl())) {
+                profile.setAvatarUrl(avatarUrl);
+                updated = true;
+            }
+            if (updated) {
+                profileMapper.updateById(profile);
+            }
+            return buildLoginResult(profile);
+        }
+
+        // 2. Try to find by email — link OAuth to existing account
+        profile = profileMapper.selectOne(
+                new LambdaQueryWrapper<Profile>().eq(Profile::getEmail, email));
+        if (profile != null) {
+            profile.setOauthProvider(provider);
+            profile.setOauthProviderId(providerId);
+            if (avatarUrl != null && profile.getAvatarUrl() == null) {
+                profile.setAvatarUrl(avatarUrl);
+            }
+            profileMapper.updateById(profile);
+            return buildLoginResult(profile);
+        }
+
+        // 3. Create new profile with OAuth info
+        profile = new Profile();
+        profile.setEmail(email);
+        profile.setFullName(name != null ? name : email);
+        profile.setAvatarUrl(avatarUrl);
+        profile.setOauthProvider(provider);
+        profile.setOauthProviderId(providerId);
+        profile.setLanguage("zh-CN");
+        profileMapper.insert(profile);
+
+        // Create personal workspace
+        Workspace workspace = new Workspace();
+        workspace.setName(profile.getFullName() + " 的工作空间");
+        workspace.setSlug(generateSlug(profile.getFullName(), profile.getId()));
+        workspaceMapper.insert(workspace);
+
+        WorkspaceMember member = new WorkspaceMember();
+        member.setWorkspaceId(workspace.getId());
+        member.setUserId(profile.getId());
+        member.setRole(WorkspaceRole.OWNER.name());
+        member.setJoinedAt(LocalDateTime.now());
+        workspaceMemberMapper.insert(member);
+
+        Subscription subscription = new Subscription();
+        subscription.setWorkspaceId(workspace.getId());
+        subscription.setTier(SubscriptionTier.FREE.name());
+        subscription.setStatus(SubscriptionStatus.ACTIVE.name());
+        subscription.setCurrentPeriodStart(LocalDateTime.now());
+        subscription.setCurrentPeriodEnd(LocalDateTime.now().plusMonths(1));
+        subscriptionMapper.insert(subscription);
+
+        auditService.log(workspace.getId(), profile.getId(), "user.oauth_registered",
+                "user", profile.getEmail());
+
+        return buildLoginResult(profile);
+    }
+
+    private LoginResult buildLoginResult(Profile profile) {
+        String accessToken = jwtTokenProvider.generateAccessToken(profile.getId(), profile.getEmail());
+        String refreshToken = jwtTokenProvider.generateRefreshToken();
+
+        profile.setRefreshToken(refreshToken);
+        profile.setRefreshTokenExpiresAt(
+                LocalDateTime.now().plusSeconds(jwtTokenProvider.getRefreshTokenExpirationMs() / 1000));
+        profileMapper.updateById(profile);
+
+        auditService.log(null, profile.getId(), "user.login.oauth", "user", profile.getEmail());
+
+        return new LoginResult(
+                accessToken,
+                refreshToken,
+                new LoginResult.UserInfo(profile.getId(), profile.getEmail(), profile.getFullName())
+        );
+    }
+
+    @Override
     public void logout(String userId, String refreshToken) {
         Profile profile = profileMapper.selectById(userId);
         if (profile != null) {

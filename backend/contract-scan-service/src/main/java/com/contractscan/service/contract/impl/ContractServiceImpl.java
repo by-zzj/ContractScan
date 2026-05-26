@@ -137,6 +137,12 @@ public class ContractServiceImpl implements ContractService {
     }
 
     @Override
+    public long countContracts(String userId, String workspaceId, String status, String search) {
+        workspaceAuthService.requireWorkspaceMembership(userId, workspaceId, WorkspaceRole.VIEWER);
+        return contractRepository.countContractsWithFilters(workspaceId, status, search);
+    }
+
+    @Override
     @Transactional
     public void deleteContract(String userId, String workspaceId, String contractId) {
         workspaceAuthService.requireWorkspaceMembership(userId, workspaceId, WorkspaceRole.ADMIN);

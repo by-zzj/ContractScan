@@ -1,0 +1,156 @@
+-- =====================================================
+-- ContractScan Demo Data v2
+-- Uses actual user/workspace IDs from API
+-- =====================================================
+
+SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE usage_records;
+TRUNCATE TABLE audit_logs;
+TRUNCATE TABLE ai_analysis_cache;
+TRUNCATE TABLE clause_comments;
+TRUNCATE TABLE contract_clauses;
+TRUNCATE TABLE contracts;
+TRUNCATE TABLE subscription_events;
+TRUNCATE TABLE subscriptions;
+TRUNCATE TABLE workspace_invitations;
+TRUNCATE TABLE workspace_members;
+TRUNCATE TABLE stripe_events;
+TRUNCATE TABLE rate_limits;
+SET FOREIGN_KEY_CHECKS = 1;
+
+SET @ws  = 'ca1d20904383797dc3017ad35526f10f';
+SET @u1  = 'a3c9a10ba3a8dbd2ae9029a1c10ff723'; -- admin
+SET @u2  = '4facef5b6eb165c1637ac4a13e39dd59'; -- zhangsan
+SET @u3  = '117c1ce70b0287064963836f8b6d4e5a'; -- lisi
+SET @u4  = '688e252568e6427bae39d17e0f274dd5'; -- wangwu
+SET @c1  = 'c100000000000000000000000000001';
+SET @c2  = 'c200000000000000000000000000002';
+SET @c3  = 'c300000000000000000000000000003';
+SET @c4  = 'c400000000000000000000000000004';
+SET @c5  = 'c500000000000000000000000000005';
+SET @cl01 = 'cl01000000000000000000000000001';
+SET @cl02 = 'cl02000000000000000000000000002';
+SET @cl03 = 'cl03000000000000000000000000003';
+SET @cl04 = 'cl04000000000000000000000000004';
+SET @cl05 = 'cl05000000000000000000000000005';
+SET @cl06 = 'cl06000000000000000000000000006';
+SET @cl07 = 'cl07000000000000000000000000007';
+SET @cl08 = 'cl08000000000000000000000000008';
+SET @cl09 = 'cl09000000000000000000000000009';
+SET @cl10 = 'cl10000000000000000000000000010';
+SET @cl11 = 'cl11000000000000000000000000011';
+SET @cl12 = 'cl12000000000000000000000000012';
+SET @cl13 = 'cl13000000000000000000000000013';
+SET @cl14 = 'cl14000000000000000000000000014';
+
+-- =====================================================
+-- Update admin display name to Chinese
+-- =====================================================
+UPDATE profiles SET full_name = '张明远' WHERE id = @u1;
+UPDATE profiles SET full_name = '张三'   WHERE id = @u2;
+UPDATE profiles SET full_name = '李四'   WHERE id = @u3;
+UPDATE profiles SET full_name = '王五'   WHERE id = @u4;
+
+-- =====================================================
+-- Workspace Members
+-- =====================================================
+INSERT INTO workspace_members (id, workspace_id, user_id, role, joined_at, invited_by) VALUES
+('wm01000000000000000000000000001', @ws, @u2, 'admin',  NOW(), @u1),
+('wm02000000000000000000000000002', @ws, @u3, 'member', NOW(), @u1),
+('wm03000000000000000000000000003', @ws, @u4, 'viewer', NOW(), @u1);
+
+-- =====================================================
+-- Subscription
+-- =====================================================
+INSERT INTO subscriptions (id, workspace_id, stripe_customer_id, stripe_subscription_id, tier, status, current_period_start, current_period_end, created_at, updated_at)
+VALUES ('s01000000000000000000000000001', @ws, 'cus_demo_001', 'sub_demo_001', 'pro', 'active',
+        DATE_SUB(NOW(), INTERVAL 15 DAY), DATE_ADD(NOW(), INTERVAL 15 DAY), NOW(), NOW());
+
+-- =====================================================
+-- Contracts
+-- =====================================================
+INSERT INTO contracts (id, workspace_id, uploaded_by, file_name, file_path, file_size, file_type, file_hash, page_count, status, overall_risk_score, high_risk_count, medium_risk_count, low_risk_count, created_at, updated_at) VALUES
+(@c1, @ws, @u1, '采购框架协议.pdf',   CONCAT(@ws,'/采购框架协议.pdf'),   245760, 'application/pdf', 'a1b2c3d4e5f6', 12, 'completed', 72.5, 2, 2, 1, DATE_SUB(NOW(), INTERVAL 7 DAY), NOW()),
+(@c2, @ws, @u1, '软件开发外包合同.pdf', CONCAT(@ws,'/软件开发外包合同.pdf'), 358400, 'application/pdf', 'b2c3d4e5f6a1', 18, 'completed', 45.0, 0, 3, 2, DATE_SUB(NOW(), INTERVAL 5 DAY), NOW()),
+(@c3, @ws, @u2, '保密协议.docx',       CONCAT(@ws,'/保密协议.docx'),       102400, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'c3d4e5f6a1b2', 6, 'completed', 15.0, 0, 1, 3, DATE_SUB(NOW(), INTERVAL 3 DAY), NOW()),
+(@c4, @ws, @u1, '投资意向书.pdf',      CONCAT(@ws,'/投资意向书.pdf'),      180224, 'application/pdf', 'd4e5f6a1b2c3', 9, 'analyzing', NULL, 0, 0, 0, DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(@c5, @ws, @u3, '办公室租赁合同.docx',   CONCAT(@ws,'/办公室租赁合同.docx'), 153600, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'e5f6a1b2c3d4', 4, 'pending', NULL, 0, 0, 0, DATE_SUB(NOW(), INTERVAL 30 MINUTE), DATE_SUB(NOW(), INTERVAL 30 MINUTE));
+
+-- =====================================================
+-- Contract Clauses — Contract 1: 采购框架协议 (score 72.5)
+-- =====================================================
+INSERT INTO contract_clauses (id, contract_id, clause_text, clause_hash, risk_level, risk_score, category, explanation, suggestion, page_number, is_risk_accepted, created_at) VALUES
+(@cl01, @c1, '甲方委托乙方供应各类电子元器件及相关配套产品，具体规格、数量、价格以双方确认的采购订单为准。本合同为框架性协议，不构成甲方的最低采购承诺。',
+ 'h01', 'low', 15.0, 'other', '条款内容明确，框架协议性质清晰。明确约定"不构成最低采购承诺"对采购方有利。', '建议在附件中明确产品的技术规格和质量标准，避免后续因规格理解不一致产生争议。', 1, 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+(@cl02, @c1, '产品价格以附件A《价格清单》为准。如遇原材料市场价格波动超过15%，任一方可提出价格调整协商。协商期间，原价格继续有效。新价格自双方书面确认之日起执行。',
+ 'h02', 'medium', 45.0, 'payment_terms', '调价阈值15%设置较为合理，但缺少具体的调价计算公式和参考基准。', '建议明确原材料价格波动的参考基准（如上海有色网SMM报价），并约定调价计算公式。', 2, 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+(@cl03, @c1, '乙方交付产品后，甲方应在10个工作日内完成验收。验收不合格的产品，乙方应在收到甲方通知后15个工作日内完成换货或退货。如乙方逾期未处理，甲方有权从应付货款中直接扣除相应金额。',
+ 'h03', 'medium', 50.0, 'warranty', '验收期限和退货流程基本合理，但"直接扣除应付货款"条款可能引发争议。', '建议增加验收不合格的具体判定标准（如AQL抽样标准），并约定争议产品的第三方检测机制。', 3, 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+(@cl04, @c1, '任何一方违反本合同约定，应向守约方支付违约金。违约金上限不超过争议订单金额的30%。但如因产品质量问题导致人身伤害或重大财产损失的，赔偿上限不受本条款限制。',
+ 'h04', 'high', 72.0, 'limitation_of_liability', '违约金上限30%属于合理范围。但未明确间接损失的赔偿范围。', '建议明确排除或限定间接损失（如利润损失、商誉损失）的赔偿范围，并考虑购买产品责任保险。', 5, 0, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+(@cl05, @c1, '双方应对在合作过程中获知的对方商业秘密承担保密义务，保密期限为合同终止后3年。乙方保证其提供的产品不侵犯第三方知识产权。如发生侵权索赔，乙方应承担全部责任。',
+ 'h05', 'high', 78.0, 'intellectual_property', '知识产权侵权责任完全由乙方承担，对甲方保护力度大。但商业秘密定义较为笼统。', '建议明确定义商业秘密的范围，对核心技术信息适当延长保密期限至5-7年。', 8, 0, DATE_SUB(NOW(), INTERVAL 7 DAY));
+
+-- Contract 2: 软件开发外包合同 (score 45)
+INSERT INTO contract_clauses (id, contract_id, clause_text, clause_hash, risk_level, risk_score, category, explanation, suggestion, page_number, is_risk_accepted, created_at) VALUES
+(@cl06, @c2, '乙方根据甲方提供的《需求规格说明书》（附件A）进行软件系统的设计、开发、测试和部署。项目采用敏捷开发模式，每个Sprint周期为2周。需求变更需经双方书面确认。',
+ 'h06', 'low', 20.0, 'other', '采用敏捷开发模式并约定需求变更流程是良好的实践。但附件A的完整性和明确性直接决定项目成败。', '建议在附件A中至少包含核心功能列表、性能指标（如响应时间<200ms）、兼容性要求和验收测试用例。', 1, 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(@cl07, @c2, '项目总费用为人民币80万元，分四期支付：第一期20%、第二期（UI设计稿确认后）30%、第三期（Beta版交付后）30%、第四期（最终验收通过后）20%。',
+ 'h07', 'low', 18.0, 'payment_terms', '付款节点与交付物挂钩，结构合理。但UI设计稿确认和Beta版交付的验收标准未明确定义。', '建议为每个付款节点设置明确的验收标准，避免因标准模糊导致付款延迟。', 3, 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(@cl08, @c2, '项目开发过程中产生的所有源代码、文档、设计稿等知识产权，在甲方付清全部合同款项后，归甲方所有。乙方保留开源组件和通用工具库的版权。乙方承诺不包含任何GPL传染性代码。',
+ 'h08', 'medium', 42.0, 'intellectual_property', '知识产权归属约定对甲方有利，GPL传染性许可的排除是良好的保护措施。', '建议要求乙方提供完整开源组件清单及对应许可证，确保合规性。', 6, 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(@cl09, @c2, '项目最终验收通过后，乙方提供12个月免费质保。质保期内，严重故障8小时内修复，一般故障48小时内修复。免费质保期满后，维护费用按项目总费用的15%/年计算。',
+ 'h09', 'medium', 35.0, 'termination', 'SLA响应时间定义清晰，维护费用比例合理。但故障等级定义需进一步细化。', '建议在附件中明确定义故障等级分类标准（如P0/P1/P2）。', 10, 0, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(@cl10, @c2, '如乙方未按期交付，每逾期一日支付合同总金额0.1%的违约金，累计不超过20%。如逾期超过60日，甲方有权单方面解除合同，乙方应退还已收全部款项并支付20%违约金。',
+ 'h10', 'medium', 55.0, 'limitation_of_liability', '违约金比例合理。但退款+再付违约金的约定在实际执行中可能遇到困难。', '建议增加履约保函或分期担保条款，降低乙方无法退还资金的风险。', 14, 0, DATE_SUB(NOW(), INTERVAL 5 DAY));
+
+-- Contract 3: 保密协议 (score 15)
+INSERT INTO contract_clauses (id, contract_id, clause_text, clause_hash, risk_level, risk_score, category, explanation, suggestion, page_number, is_risk_accepted, created_at) VALUES
+(@cl11, @c3, '本协议所称"保密信息"是指一方向另一方披露的、与业务相关的所有非公开信息，包括但不限于技术方案、客户名单、财务数据、商业计划、产品设计等。',
+ 'h11', 'low', 8.0, 'other', '保密信息的定义较为全面，覆盖了多种形式和信息类型。', '建议增加信息标记要求（如披露时标注"保密"），口头披露的信息建议要求事后书面确认为保密信息。', 1, 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(@cl12, @c3, '接收方应对保密信息严格保密，未经披露方书面同意，不得向任何第三方披露。保密义务自本协议签署之日起生效，持续有效至保密信息进入公有领域之日止。',
+ 'h12', 'low', 12.0, 'termination', '无限期保密义务直至信息公开，对披露方保护力度强。', '建议为不同级别的保密信息设置分级保护措施。', 2, 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(@cl13, @c3, '保密义务不适用于以下情况：(a)接收方在披露前已合法知悉的信息；(b)非因接收方违约而已进入公有领域的信息；(c)从有权披露的第三方合法获得的信息；(d)根据法律法规需要披露的信息。',
+ 'h13', 'low', 5.0, 'other', '例外条款约定完整，符合商业惯例。', '建议增加：如因法律法规要求必须披露，接收方应仅披露法律要求的最小范围。', 3, 0, DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(@cl14, @c3, '如接收方违反本协议，披露方有权要求立即停止违约行为、消除影响，并要求赔偿因此造成的全部损失。披露方有权向法院申请禁令救济，无需提供实际损失的证明。',
+ 'h14', 'low', 15.0, 'limitation_of_liability', '禁令救济条款对披露方保护力度强。但"全部损失"的范围未作限制。', '建议明确损失的计算方式，或在适当情况下约定违约金上限。', 5, 0, DATE_SUB(NOW(), INTERVAL 3 DAY));
+
+-- =====================================================
+-- Clause Comments
+-- =====================================================
+INSERT INTO clause_comments (id, clause_id, contract_id, workspace_id, author_id, parent_comment_id, body, created_at) VALUES
+('cm01000000000000000000000000001', @cl04, @c1, @ws, @u2, NULL, '这条违约金30%的上限相比行业标准（通常20%）偏高，需要我们法务评估一下是否可以接受。', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+('cm02000000000000000000000000002', @cl04, @c1, @ws, @u1, 'cm01000000000000000000000000001', '和张总确认过了，30%可以接受。供应商那边坚持30%，我们这边法务说在合理范围内。', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+('cm03000000000000000000000000003', @cl05, @c1, @ws, @u3, NULL, '知识产权侵权全部赔款这条能不能加个上限？万一产品真的有IP问题，我们风险太大了。', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+('cm04000000000000000000000000004', @cl05, @c1, @ws, @u1, 'cm03000000000000000000000000003', 'IP条款是供应商标准条款，他们给华为、中兴都是同样的条款。建议保持不变，但可以要求供应商提供产品责任险保单。', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+('cm05000000000000000000000000005', @cl07, @c2, @ws, @u2, NULL, '二期付款放在UI设计稿确认后会不会太早？设计稿到实际开发还有距离，建议二期付款放在第一个Sprint验收后。', DATE_SUB(NOW(), INTERVAL 4 DAY)),
+('cm06000000000000000000000000006', @cl07, @c2, @ws, @u1, 'cm05000000000000000000000000005', '有道理，我跟乙方沟通一下，看能不能调整。如果可以的话也把验收标准写得更具体一些。', DATE_SUB(NOW(), INTERVAL 4 DAY));
+
+-- =====================================================
+-- Audit Logs
+-- =====================================================
+INSERT INTO audit_logs (id, workspace_id, actor_id, action, resource_type, resource_id, metadata, created_at) VALUES
+('a01000000000000000000000000001', @ws, @u1, 'WORKSPACE_CREATE',  'workspace',    @ws,  '{"name":"星辰科技有限公司"}', DATE_SUB(NOW(), INTERVAL 14 DAY)),
+('a02000000000000000000000000002', @ws, @u1, 'MEMBER_INVITE',     'workspace',    @ws,  '{"email":"zhangsan@demo.com","role":"admin"}', DATE_SUB(NOW(), INTERVAL 13 DAY)),
+('a03000000000000000000000000003', @ws, @u1, 'MEMBER_INVITE',     'workspace',    @ws,  '{"email":"lisi@demo.com","role":"member"}', DATE_SUB(NOW(), INTERVAL 13 DAY)),
+('a04000000000000000000000000004', @ws, @u1, 'MEMBER_INVITE',     'workspace',    @ws,  '{"email":"wangwu@demo.com","role":"viewer"}', DATE_SUB(NOW(), INTERVAL 13 DAY)),
+('a05000000000000000000000000005', @ws, @u2, 'INVITATION_ACCEPT', 'workspace',    @ws,  '{"email":"zhangsan@demo.com"}', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+('a06000000000000000000000000006', @ws, @u3, 'INVITATION_ACCEPT', 'workspace',    @ws,  '{"email":"lisi@demo.com"}', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+('a07000000000000000000000000007', @ws, @u4, 'INVITATION_ACCEPT', 'workspace',    @ws,  '{"email":"wangwu@demo.com"}', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+('a08000000000000000000000000008', @ws, @u1, 'SUBSCRIPTION_CREATE','subscription', 's01000000000000000000000000001', '{"plan":"pro"}', DATE_SUB(NOW(), INTERVAL 14 DAY)),
+('a09000000000000000000000000009', @ws, @u1, 'CONTRACT_UPLOAD',   'contract',     @c1, '{"file_name":"采购框架协议.pdf"}', DATE_SUB(NOW(), INTERVAL 7 DAY)),
+('a10000000000000000000000000010', @ws, @u1, 'CONTRACT_UPLOAD',   'contract',     @c2, '{"file_name":"软件开发外包合同.pdf"}', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+('a11000000000000000000000000011', @ws, @u2, 'CONTRACT_UPLOAD',   'contract',     @c3, '{"file_name":"保密协议.docx"}', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+('a12000000000000000000000000012', @ws, @u1, 'ANALYSIS_COMPLETE', 'contract',     @c1, '{"overall_risk_score":72.5,"clause_count":5}', DATE_SUB(NOW(), INTERVAL 7 DAY)),
+('a13000000000000000000000000013', @ws, @u1, 'ANALYSIS_COMPLETE', 'contract',     @c2, '{"overall_risk_score":45.0,"clause_count":5}', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+('a14000000000000000000000000014', @ws, @u2, 'ANALYSIS_COMPLETE', 'contract',     @c3, '{"overall_risk_score":15.0,"clause_count":4}', DATE_SUB(NOW(), INTERVAL 3 DAY));
+
+-- =====================================================
+-- Usage Records
+-- =====================================================
+INSERT INTO usage_records (id, workspace_id, contract_id, action, tokens_used, ai_model, ai_cost_cents, created_at) VALUES
+('ur01000000000000000000000000001', @ws, @c1, 'ANALYSIS', 15200, 'deepseek-chat', 2, DATE_SUB(NOW(), INTERVAL 7 DAY)),
+('ur02000000000000000000000000002', @ws, @c2, 'ANALYSIS', 18300, 'deepseek-chat', 3, DATE_SUB(NOW(), INTERVAL 5 DAY)),
+('ur03000000000000000000000000003', @ws, @c3, 'ANALYSIS', 8900,  'deepseek-chat', 1, DATE_SUB(NOW(), INTERVAL 3 DAY));
+
+SELECT 'Demo data v2 created!' AS result;

@@ -22,13 +22,16 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final TenantClearFilter tenantClearFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    private final OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler;
 
     public SecurityConfig(JwtAuthFilter jwtAuthFilter,
                           TenantClearFilter tenantClearFilter,
-                          JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint) {
+                          JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+                          OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler) {
         this.jwtAuthFilter = jwtAuthFilter;
         this.tenantClearFilter = tenantClearFilter;
         this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
+        this.oAuth2SuccessHandler = oAuth2SuccessHandler;
     }
 
     @Bean
@@ -61,11 +64,23 @@ public class SecurityConfig {
                     "/api/webhooks/stripe"
                 ).permitAll()
                 .requestMatchers(
+                    "/ws/**"
+                ).permitAll()
+                .requestMatchers(
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
                     "/doc.html"
                 ).permitAll()
+                .requestMatchers(
+                    "/oauth2/**",
+                    "/login/oauth2/**"
+                ).permitAll()
                 .anyRequest().authenticated()
+            )
+            .oauth2Login(oauth2 -> oauth2
+                .authorizationEndpoint(auth -> auth.baseUri("/oauth2/authorization"))
+                .redirectionEndpoint(redirect -> redirect.baseUri("/login/oauth2/code/*"))
+                .successHandler(oAuth2SuccessHandler)
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(tenantClearFilter, JwtAuthFilter.class);

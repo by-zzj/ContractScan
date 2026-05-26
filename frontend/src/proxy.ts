@@ -11,6 +11,7 @@ const PUBLIC_PATHS = [
   "/reset-password",
   "/pricing",
   "/invite",
+  "/auth",
 ];
 
 /** Pages that logged-in users should be redirected away from. */
@@ -32,7 +33,7 @@ function isApiPath(pathname: string): boolean {
   return pathname.startsWith("/api");
 }
 
-export async function middleware(request: NextRequest) {
+export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Never block API routes or static assets — leave that to backend auth.

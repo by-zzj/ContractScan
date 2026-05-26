@@ -50,8 +50,10 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     if (!token) {
-      setCheckingToken(false);
-      setTokenValid(false);
+      queueMicrotask(() => {
+        setCheckingToken(false);
+        setTokenValid(false);
+      });
       return;
     }
 

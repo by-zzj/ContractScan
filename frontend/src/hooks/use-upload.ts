@@ -144,7 +144,7 @@ export function useUpload({ workspaceId, onComplete }: UseUploadOptions) {
 
         // Step 3: Trigger AI analysis
         const analyzeRes = await fetch(
-          `/api/contracts/${contractId}/analyze`,
+          `/api/workspaces/${workspaceId}/contracts/${contractId}/analysis`,
           { method: "POST" },
         );
 

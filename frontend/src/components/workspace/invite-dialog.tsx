@@ -5,6 +5,7 @@ import { UserPlus, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { authFetch } from "@/lib/api/client";
 
 interface InviteDialogProps {
   workspaceId: string;
@@ -24,7 +25,7 @@ export function InviteDialog({ workspaceId, open, onClose }: InviteDialogProps) 
 
     setLoading(true);
     try {
-      const res = await fetch(`/api/workspace/${workspaceId}/invite`, {
+      const res = await authFetch(`/api/workspaces/${workspaceId}/invitations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), role }),

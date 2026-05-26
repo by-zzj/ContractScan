@@ -97,24 +97,28 @@ export const updateClauseSchema = z
 // Response Wrappers
 // ---------------------------------------------------------------------------
 
+/**
+ * Standard API response envelope — matches backend ApiResponse<T> record.
+ * Prefer importing from @/lib/api/client for the authoritative type.
+ */
 export interface ApiResponse<T> {
+  success: boolean;
   data: T;
+  meta?: PaginationMeta;
+  error?: ApiError;
 }
 
-export interface ApiCollectionResponse<T> {
-  data: T[];
-  meta: {
-    total: number;
-    page: number;
-    pageSize: number;
-    totalPages: number;
-  };
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface ApiError {
   code: string;
   message: string;
-  details: Array<{
+  details?: Array<{
     field?: string;
     message: string;
     code: string;

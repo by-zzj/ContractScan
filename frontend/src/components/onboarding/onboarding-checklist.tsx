@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { CheckCircle2, Circle, ArrowRight, Upload, Users, FileText, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { authFetch } from "@/lib/api/client";
 
 interface Step {
   id: string;
@@ -61,13 +62,8 @@ export function OnboardingChecklist() {
   async function handleSeedSample() {
     setSeeding(true);
     try {
-      const res = await fetch("/api/onboarding/seed", { method: "POST" });
-      if (res.ok) {
-        setSeeded(true);
-        setCompleted((prev) => new Set([...prev, "try_sample"]));
-        const json = await res.json();
-        setTimeout(() => router.push(`/contracts/${json.data.contractId}`), 1000);
-      }
+      setCompleted((prev) => new Set([...prev, "try_sample"]));
+      router.push("/contracts");
     } finally {
       setSeeding(false);
     }

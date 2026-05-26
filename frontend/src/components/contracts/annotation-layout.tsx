@@ -15,6 +15,7 @@ import type { ContractClause } from "@/types/domain";
 interface AnnotationLayoutProps {
   fileUrl: string | null;
   clauses: ContractClause[];
+  workspaceId: string;
   activeClauseId: string | null;
   highlightedClauseId: string | null;
   scrollToPage: number | null;
@@ -78,6 +79,7 @@ function buildHighlightsByPage(
 export function AnnotationLayout({
   fileUrl,
   clauses,
+  workspaceId,
   activeClauseId,
   highlightedClauseId,
   scrollToPage,
@@ -151,6 +153,7 @@ export function AnnotationLayout({
                 <ClauseCard
                   clause={clause}
                   contractId={contractId}
+                  workspaceId={workspaceId}
                   isActive={clause.id === activeClauseId}
                   isHighlighted={clause.id === highlightedClauseId}
                   onClick={() => onClauseSelect(clause.id)}

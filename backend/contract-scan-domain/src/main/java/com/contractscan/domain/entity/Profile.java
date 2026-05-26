@@ -30,6 +30,12 @@ public class Profile {
     @TableField("avatar_url")
     private String avatarUrl;
 
+    @TableField("oauth_provider")
+    private String oauthProvider;
+
+    @TableField("oauth_provider_id")
+    private String oauthProviderId;
+
     private String language;
 
     @TableField("email_verified_at")

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { authFetch } from "@/lib/api/client";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -29,7 +30,7 @@ export default function SettingsPage() {
   });
 
   useEffect(() => {
-    fetch("/api/profile")
+    authFetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
         if (data.data) {
@@ -46,7 +47,7 @@ export default function SettingsPage() {
     setError(null);
     setSaved(false);
 
-    const res = await fetch("/api/profile", {
+    const res = await authFetch("/api/auth/profile", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),

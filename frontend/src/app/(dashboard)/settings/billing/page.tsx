@@ -6,6 +6,7 @@ import { Shield, Check, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/shared/error-state";
+import { authFetch } from "@/lib/api/client";
 import { PRICING_PLANS } from "@/lib/stripe/plans";
 import type { Subscription } from "@/types/domain";
 
@@ -20,12 +21,13 @@ function BillingContent() {
   const success = searchParams.get("success");
 
   useEffect(() => {
-    fetch("/api/workspace")
+    authFetch("/api/workspaces")
       .then((r) => r.json())
       .then((data) => {
-        if (data.data?.id) {
-          setWorkspaceId(data.data.id);
-          return fetch(`/api/workspace/${data.data.id}/subscription`);
+        const workspaces = data.data || [];
+        if (workspaces.length > 0) {
+          setWorkspaceId(workspaces[0].id);
+          return authFetch(`/api/workspaces/${workspaces[0].id}/subscription`);
         }
         return null;
       })
@@ -40,14 +42,14 @@ function BillingContent() {
   async function handleUpgrade(planId: string) {
     setActionLoading(planId);
     try {
-      const res = await fetch("/api/billing/checkout", {
+      const res = await authFetch("/api/billing/create-checkout-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, workspaceId }),
+        body: JSON.stringify({ priceId: planId }),
       });
       const json = await res.json();
       if (json.data?.url) {
-        window.location.href = json.data.url;
+        window.location.assign(json.data.url);
       } else {
         throw new Error(json.error?.message || "创建支付链接失败");
       }
@@ -61,14 +63,12 @@ function BillingContent() {
   async function handlePortal() {
     setActionLoading("portal");
     try {
-      const res = await fetch("/api/billing/portal", {
+      const res = await authFetch("/api/billing/customer-portal", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId }),
       });
       const json = await res.json();
       if (json.data?.url) {
-        window.location.href = json.data.url;
+        window.location.assign(json.data.url);
       } else {
         throw new Error(json.error?.message || "创建管理链接失败");
       }

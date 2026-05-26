@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Shield, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { authFetch } from "@/lib/api/client";
 
 export default function InviteAcceptPage() {
   const params = useParams();
@@ -17,7 +18,7 @@ export default function InviteAcceptPage() {
   useEffect(() => {
     async function accept() {
       try {
-        const res = await fetch(`/api/invitations/${token}/accept`, {
+        const res = await authFetch(`/api/invitations/${token}/accept`, {
           method: "POST",
         });
 

@@ -14,7 +14,7 @@ const securityHeaders = [
       "font-src 'self' https://fonts.gstatic.com",
       "connect-src 'self'"
       + " https://api.deepseek.com https://api.anthropic.com https://api.stripe.com"
-      + (isDev ? " http://localhost:8080" : ""),
+      + (isDev ? " http://localhost:8081" : ""),
       "frame-src https://js.stripe.com https://hooks.stripe.com",
       "object-src 'none'",
       "base-uri 'self'",
@@ -52,7 +52,15 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:8080/api/:path*",
+        destination: "http://localhost:8081/api/:path*",
+      },
+      {
+        source: "/oauth2/:path*",
+        destination: "http://localhost:8081/oauth2/:path*",
+      },
+      {
+        source: "/login/oauth2/:path*",
+        destination: "http://localhost:8081/login/oauth2/:path*",
       },
     ];
   },

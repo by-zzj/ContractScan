@@ -12,6 +12,7 @@ import { RiskDistributionChart } from "@/components/dashboard/risk-distribution-
 import { CategoryBreakdownChart } from "@/components/dashboard/category-breakdown-chart";
 import { OnboardingChecklist } from "@/components/onboarding/onboarding-checklist";
 import { ErrorState } from "@/components/shared/error-state";
+import { authFetch } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 interface RecentContract {
@@ -60,33 +61,60 @@ function formatSize(bytes: number) {
 }
 
 export default function DashboardPage() {
-  const { data, isLoading, isError, refetch } = useQuery<{ data: DashboardStats }>({
-    queryKey: ["dashboard-stats"],
+  // First, get the user's workspace
+  const { data: wsData, isLoading: wsLoading } = useQuery<{ data: { id: string }[] }>({
+    queryKey: ["user-workspaces"],
     queryFn: async () => {
-      const res = await fetch("/api/dashboard");
+      const res = await authFetch("/api/workspaces");
+      if (!res.ok) throw new Error("加载工作区失败");
+      return res.json();
+    },
+    staleTime: 300_000,
+  });
+
+  const workspaceId = wsData?.data?.[0]?.id;
+
+  const { data, isLoading, isError, refetch } = useQuery<{ data: DashboardStats }>({
+    queryKey: ["dashboard-stats", workspaceId],
+    queryFn: async () => {
+      const res = await authFetch(`/api/workspaces/${workspaceId}/dashboard/stats`);
       if (!res.ok) throw new Error("加载统计数据失败");
       return res.json();
     },
+    enabled: !!workspaceId,
     staleTime: 60_000,
   });
 
   const { data: analyticsData, isLoading: analyticsLoading, isError: analyticsError, refetch: refetchAnalytics } = useQuery<{ data: AnalyticsData }>({
-    queryKey: ["dashboard-analytics"],
+    queryKey: ["dashboard-analytics", workspaceId],
     queryFn: async () => {
-      const res = await fetch("/api/dashboard/analytics");
-      if (!res.ok) throw new Error("加载分析数据失败");
-      return res.json();
+      const [rdRes] = await Promise.all([
+        authFetch(`/api/workspaces/${workspaceId}/dashboard/risk-distribution`),
+      ]);
+      if (!rdRes.ok) throw new Error("加载分析数据失败");
+      const rd = await rdRes.json();
+      const dist = rd.data as { high: number; medium: number; low: number; info: number };
+      return {
+        data: {
+          monthlyTrend: [],
+          riskDistribution: [
+            { riskLevel: "HIGH", total: dist.high },
+            { riskLevel: "MEDIUM", total: dist.medium },
+            { riskLevel: "LOW", total: dist.low },
+            { riskLevel: "INFO", total: dist.info },
+          ].filter((d) => d.total > 0),
+          categoryBreakdown: [],
+          riskScoreHistory: [],
+        } as AnalyticsData,
+      };
     },
+    enabled: !!workspaceId,
     staleTime: 120_000,
   });
 
   const stats = data?.data;
   const analytics = analyticsData?.data;
-  const hasAnalytics = analytics && (
-    analytics.monthlyTrend.some((d) => d.total > 0) ||
-    analytics.riskDistribution.length > 0 ||
-    analytics.categoryBreakdown.length > 0
-  );
+  const hasAnalytics = analytics && analytics.riskDistribution.length > 0;
 
   return (
     <div className="animate-fade-up">
@@ -119,7 +147,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-sm text-gray-500">{label}</p>
-                {isLoading ? (
+                {isLoading || wsLoading ? (
                   <Skeleton className="mt-1 h-8 w-16" />
                 ) : (
                   <p className="text-3xl font-semibold text-gray-900">
@@ -167,14 +195,14 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Onboarding — first-time user */}
-      {!isLoading && stats && stats.totalContracts === 0 && (
+      {!isLoading && !wsLoading && stats && stats.totalContracts === 0 && (
         <div className="mt-8">
           <OnboardingChecklist />
         </div>
       )}
 
       {/* Recent Contracts */}
-      {!isLoading && stats && stats.recentContracts.length > 0 && (
+      {!isLoading && !wsLoading && stats && stats.recentContracts.length > 0 && (
         <div className="mt-8">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">最近合同</h3>
@@ -217,7 +245,7 @@ export default function DashboardPage() {
       )}
 
       {/* Quick Links — returning user */}
-      {stats && stats.totalContracts > 0 && (
+      {!wsLoading && stats && stats.totalContracts > 0 && (
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Link
             href="/upload"

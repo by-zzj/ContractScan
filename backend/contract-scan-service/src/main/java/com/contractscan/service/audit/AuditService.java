@@ -16,13 +16,25 @@ public class AuditService {
     }
 
     public void log(String workspaceId, String userId, String action, String resource, String details) {
+        log(workspaceId, userId, action, resource, "", details, null, null);
+    }
+
+    public void log(String workspaceId, String userId, String action, String resource,
+                    String resourceId, String details) {
+        log(workspaceId, userId, action, resource, resourceId, details, null, null);
+    }
+
+    public void log(String workspaceId, String userId, String action, String resource,
+                    String resourceId, String details, String ipAddress, String changesJson) {
         AuditLog log = new AuditLog();
         log.setWorkspaceId(workspaceId);
         log.setActorId(userId);
         log.setAction(action);
         log.setResourceType(resource);
-        log.setResourceId("");
+        log.setResourceId(resourceId != null ? resourceId : "");
         log.setMetadata(details);
+        log.setIpAddress(ipAddress);
+        log.setChangesJson(changesJson);
         log.setCreatedAt(LocalDateTime.now());
         auditLogMapper.insert(log);
     }

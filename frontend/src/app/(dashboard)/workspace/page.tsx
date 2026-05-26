@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/shared/error-state";
 import { Badge } from "@/components/ui/badge";
 import { InviteDialog } from "@/components/workspace/invite-dialog";
 import { ActivityFeed } from "@/components/workspace/activity-feed";
+import { authFetch } from "@/lib/api/client";
 
 interface Member {
   id: string;
@@ -19,10 +20,10 @@ interface Member {
 
 interface WorkspaceStats {
   totalContracts: number;
-  monthlyContracts: number;
-  monthlyAnalyses: number;
-  monthlyTokens: number;
-  monthlyCostCents: number;
+  contractsThisMonth: number;
+  analysesThisMonth: number;
+  totalAnalyses: number;
+  storageBytes: number;
 }
 
 interface Workspace {
@@ -55,15 +56,16 @@ export default function WorkspacePage() {
   useEffect(() => {
     async function load() {
       try {
-        const wsRes = await fetch("/api/workspace");
+        const wsRes = await authFetch("/api/workspaces");
         const wsJson = await wsRes.json();
-        if (!wsJson.data?.id) throw new Error("无法加载工作区");
-        const ws = wsJson.data;
+        const workspaces: Workspace[] = wsJson.data || [];
+        if (workspaces.length === 0) throw new Error("没有可用的工作区");
+        const ws = workspaces[0];
         setWorkspace(ws);
 
         const [membersRes, statsRes] = await Promise.all([
-          fetch(`/api/workspace/${ws.id}/members`),
-          fetch(`/api/workspace/${ws.id}/stats`),
+          authFetch(`/api/workspaces/${ws.id}/members`),
+          authFetch(`/api/workspaces/${ws.id}/dashboard/stats/usage`),
         ]);
         const membersJson = await membersRes.json();
         const statsJson = await statsRes.json();
@@ -139,7 +141,7 @@ export default function WorkspacePage() {
             </div>
             <div>
               <p className="text-sm text-gray-500">本月分析</p>
-              <p className="text-2xl font-semibold text-gray-900">{stats?.monthlyAnalyses ?? 0}</p>
+              <p className="text-2xl font-semibold text-gray-900">{stats?.analysesThisMonth ?? 0}</p>
             </div>
           </div>
         </div>
@@ -149,10 +151,8 @@ export default function WorkspacePage() {
               <BarChart3 className="h-5 w-5 text-amber-600" />
             </div>
             <div>
-              <p className="text-sm text-gray-500">本月 Token</p>
-              <p className="text-2xl font-semibold text-gray-900">
-                {stats?.monthlyTokens != null ? (stats.monthlyTokens / 1000).toFixed(0) + "K" : "0"}
-              </p>
+              <p className="text-sm text-gray-500">本月合同</p>
+              <p className="text-2xl font-semibold text-gray-900">{stats?.contractsThisMonth ?? 0}</p>
             </div>
           </div>
         </div>

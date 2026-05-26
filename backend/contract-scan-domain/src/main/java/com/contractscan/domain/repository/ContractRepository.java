@@ -78,6 +78,18 @@ public class ContractRepository {
         return contractMapper.selectCount(wrapper);
     }
 
+    public long countContractsWithFilters(String workspaceId, String status, String search) {
+        LambdaQueryWrapper<Contract> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Contract::getWorkspaceId, workspaceId);
+        if (StringUtils.isNotBlank(status)) {
+            wrapper.eq(Contract::getStatus, status);
+        }
+        if (StringUtils.isNotBlank(search)) {
+            wrapper.like(Contract::getFileName, search);
+        }
+        return contractMapper.selectCount(wrapper);
+    }
+
     public long countHighRiskClauses(String workspaceId) {
         // 高风险条款数量通过合同累计
         LambdaQueryWrapper<Contract> wrapper = new LambdaQueryWrapper<>();

@@ -74,11 +74,13 @@ export async function register(
   email: string,
   password: string,
   fullName: string,
+  language = "zh",
 ): Promise<ApiResponse<AuthTokens>> {
   const res = await api.post<AuthTokens>("/api/auth/register", {
     email,
     password,
     fullName,
+    language,
   } as RegisterRequest);
 
   if (res.success && res.data) {
@@ -119,7 +121,12 @@ export async function logout(redirect = true): Promise<void> {
  * refresh automatically.
  */
 export async function refreshToken(): Promise<ApiResponse<RefreshResponse>> {
-  const res = await api.post<RefreshResponse>("/api/auth/refresh");
+  const refreshToken = typeof window !== "undefined"
+    ? localStorage.getItem("refresh_token")
+    : null;
+  const res = await api.post<RefreshResponse>("/api/auth/refresh", {
+    refreshToken,
+  });
   return res;
 }
 
